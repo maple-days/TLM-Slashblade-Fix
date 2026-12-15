@@ -1,0 +1,122 @@
+package com.mfn233.tlmslashbladefix.compat;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.mfn233.tlmslashbladefix.ModConfig;
+import mods.flammpfeil.slashblade.item.ItemSlashBlade;
+import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
+import net.minecraft.entity.Entity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.EnumActionResult;
+import net.minecraft.util.EnumHand;
+
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/**
+ * 女仆的「右键 + SA」状态机（服务端）。
+ *
+ * <h2>玩家在 1.12.2 是怎么做的</h2>
+ * <ul>
+ *     <li>右键 → {@code ItemSlashBlade.onItemRightClick}：先 {@code nextAttackSequence} 出一招右键连段
+ *         （{@code getNextComboSeq(..., true, player)} 那条 Saya1 → Saya2 → Battou → ... 的链），
+ *         然后开始「使用物品」（蓄力）。</li>
+ *     <li>按住右键 ≥ {@code ItemSlashBlade.RequiredChargeTick}（r33 默认 15 tick），
+ *         松开 → {@code onPlayerStoppedUsing} → {@code doChargeAttack} → SA。
+ *         只有 {@code SwordType.Enchanted} 且未断的刀才会触发。</li>
+ * </ul>
+ *
+ * <h2>女仆怎么模拟</h2>
+ * 女仆没有输入，所以由状态机决定：处于攻击任务、手持拔刀剑、有存活目标且距离 ≤ 6 格时，
+ * 每隔 {@code maidRightClickCooldownTicks}（默认 40）tick 做一次右键：用 {@link MaidProxyPlayer}
+ * 调一次 {@code onItemRightClick}（右键连段），等 RequiredChargeTick 后再调
+ * {@code doChargeAttack}（SA）。中间如果换手/换刀/丢失目标就取消，不会误放。
+ */
+public final class MaidCombat {
+
+    private static final double MAX_CHARGE_RANGE_SQ = 36.0D;
+
+    private static final Map<EntityMaid, State> STATES = new WeakHashMap<EntityMaid, State>();
+
+    private static final class State {
+        /** 正在蓄力时 = 可以放 SA 的世界时间；-1 表示没在蓄力。 */
+        long chargeEndTick = -1L;
+        /** 下一次可以右键的世界时间。 */
+        long nextRightClickTick = 0L;
+    }
+
+    private MaidCombat() {
+    }
+
+    public static void tick(EntityMaid maid) {
+        if (maid == null || maid.world == null || maid.world.isRemote) {
+            return;
+        }
+        if (!ModConfig.enableMaidRightClick) {
+            return;
+        }
+
+        State state = STATES.get(maid);
+        if (state == null) {
+            state = new State();
+            STATES.put(maid, state);
+        }
+
+        ItemStack stack = maid.getHeldItemMainhand();
+        if (!SlashBladeHelper.isSlashBlade(stack) || !SlashBladeHelper.isAttackTask(maid.getTask())) {
+            state.chargeEndTick = -1L;
+            return;
+        }
+
+        ItemSlashBlade blade = (ItemSlashBlade) stack.getItem();
+        EnumSet<SwordType> types = blade.getSwordType(stack);
+        boolean canChargeSA = types.contains(SwordType.Enchanted) && !types.contains(SwordType.Broken);
+        long now = maid.world.getTotalWorldTime();
+
+        if (state.chargeEndTick >= 0L) {
+            if (now < state.chargeEndTick) {
+                return;
+            }
+            state.chargeEndTick = -1L;
+            state.nextRightClickTick = now + ModConfig.maidRightClickCooldownTicks;
+            if (canChargeSA) {
+                releaseSpecialAttack(maid, stack, blade);
+            }
+            return;
+        }
+
+        if (!canChargeSA) {
+            return;
+        }
+        if (now < state.nextRightClickTick) {
+            return;
+        }
+        Entity target = maid.getAttackTarget();
+        if (target == null || !target.isEntityAlive() || maid.getDistanceSq(target) > MAX_CHARGE_RANGE_SQ) {
+            return;
+        }
+        if (maid.isHandActive()) {
+            // 例如远程任务正在拉弓，别打断
+            return;
+        }
+
+        MaidProxyPlayer proxy = new MaidProxyPlayer(maid.world);
+        proxy.syncFrom(maid, stack, maid.getHeldItemOffhand());
+        ActionResult<ItemStack> result = blade.onItemRightClick(maid.world, proxy, EnumHand.MAIN_HAND);
+        if (result != null && result.getType() == EnumActionResult.SUCCESS) {
+            state.chargeEndTick = now + Math.max(1, ItemSlashBlade.RequiredChargeTick);
+        }
+    }
+
+    private static void releaseSpecialAttack(EntityMaid maid, ItemStack stack, ItemSlashBlade blade) {
+        MaidProxyPlayer proxy = new MaidProxyPlayer(maid.world);
+        proxy.syncFrom(maid, stack, maid.getHeldItemOffhand());
+        // 对应玩家松开右键时 onPlayerStoppedUsing 里对非玩家也执行的那几步
+        blade.doSwingItem(stack, maid);
+        blade.doChargeAttack(stack, proxy, false);
+        NBTTagCompound tag = ItemSlashBlade.getItemTagCompound(stack);
+        ItemSlashBlade.LastActionTime.set(tag, Long.valueOf(maid.world.getTotalWorldTime()));
+    }
+}

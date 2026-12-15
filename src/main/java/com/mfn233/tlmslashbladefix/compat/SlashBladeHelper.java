@@ -3,7 +3,6 @@ package com.mfn233.tlmslashbladefix.compat;
 import com.github.tartaricacid.touhoulittlemaid.api.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mfn233.tlmslashbladefix.ModConfig;
-import mods.flammpfeil.slashblade.ability.StylishRankManager;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade.ComboSequence;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
@@ -27,13 +26,18 @@ public final class SlashBladeHelper {
     public static final float LEGACY_ADJUST_Y = -5.5F;
     public static final float LEGACY_ADJUST_Z = 2.5F;
 
-    private static final ResourceLocation ATTACK_TASK_UID = new ResourceLocation("touhou_little_maid", "attack");
+    /** 车万女仆的攻击任务 UID。 */
+    public static final ResourceLocation ATTACK_TASK_UID = new ResourceLocation("touhou_little_maid", "attack");
 
     private SlashBladeHelper() {
     }
 
     public static boolean isSlashBlade(ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getItem() instanceof ItemSlashBlade;
+    }
+
+    public static boolean isAttackTask(IMaidTask task) {
+        return task != null && ATTACK_TASK_UID.equals(task.getUid());
     }
 
     /**
@@ -60,13 +64,14 @@ public final class SlashBladeHelper {
     /**
      * 女仆攻击（{@code EntityMaid.attackEntityAsMob}）之后调用。
      *
-     * <p>复现的是玩家左键的连段流程（{@code ItemSlashBlade.onLeftClickEntity}）：
-     * 推进 ComboSequence、写 LastActionTime、清目标的无敌时间（让连段能连续命中），
-     * 并对右键/SA 不做事。
+     * <p>复现的是玩家<b>左键</b>的流程（{@code ItemSlashBlade.onLeftClickEntity}）：
+     * 推进 ComboSequence、写 LastActionTime、清目标的无敌时间（让连段能连续命中）。
      *
-     * <p>高版本的 {@code AttackManager.doSlash} 在这里不存在，1.12.2 里
-     * {@code ItemSlashBlade#doSlashBladeAttack(ItemStack, EntityLivingBase, ComboSequence)}
-     * 才是能吃 EntityLivingBase 的斩击入口（玩家左键的默认分支也是它）。
+     * <p>1.12.2 r33 里左键调的是
+     * {@code getNextComboSeq(stack, current, false, player)}：地面时是
+     * {@code Kiriage ⇄ Kiriorosi}，空中是 {@code Iai}（true 分支那条
+     * {@code Saya1 → Saya2 → Battou → ...} 的链是右键 {@code nextAttackSequence} 用的，
+     * 不要混用）。右键与 SA 走 {@link MaidCombat}。
      */
     public static void onMaidAttack(EntityMaid maid, Entity target) {
         if (!ModConfig.enableMaidAttack) {
@@ -76,15 +81,13 @@ public final class SlashBladeHelper {
         if (!isSlashBlade(stack)) {
             return;
         }
-        IMaidTask task = maid.getTask();
-        if (task == null || !ATTACK_TASK_UID.equals(task.getUid())) {
+        if (!isAttackTask(maid.getTask())) {
             return;
         }
 
         ItemSlashBlade blade = (ItemSlashBlade) stack.getItem();
         NBTTagCompound tag = ItemSlashBlade.getItemTagCompound(stack);
-        ComboSequence current = ItemSlashBlade.getComboSequence(tag);
-        ComboSequence next = nextCombo(maid, stack, blade, tag, current);
+        ComboSequence next = nextLeftClickCombo(maid, stack, blade, ItemSlashBlade.getComboSequence(tag));
 
         ItemSlashBlade.setComboSequence(tag, next);
         ItemSlashBlade.LastActionTime.set(tag, Long.valueOf(maid.world.getTotalWorldTime()));
@@ -109,46 +112,21 @@ public final class SlashBladeHelper {
     }
 
     /**
-     * 玩家左键的「下一连段」逻辑（{@code getNextComboSeq}），去掉了依赖 EntityPlayer 的分支。
-     * 地面连段按 1.12.2 的字节码逐项对应；空中/跳跃的特殊连段需要玩家自身的 SB.MCS 数据，这里不处理。
+     * 玩家左键的「下一连段」逻辑（1.12.2 r33 {@code getNextComboSeq} 的布尔参数 = false 分支），
+     * 去掉了依赖 EntityPlayer 的分支。
      */
-    private static ComboSequence nextCombo(EntityLivingBase maid, ItemStack stack, ItemSlashBlade blade,
-                                           NBTTagCompound tag, ComboSequence current) {
+    static ComboSequence nextLeftClickCombo(EntityLivingBase maid, ItemStack stack, ItemSlashBlade blade,
+                                            ComboSequence current) {
         if (ItemSlashBlade.hasScabbardInOffhand(maid)) {
             return ComboSequence.None;
         }
         if (blade.getSwordType(stack).contains(SwordType.NoScabbard)) {
             return ComboSequence.None;
         }
-        switch (current) {
-            case Saya1:
-                return ComboSequence.Saya2;
-            case Saya2: {
-                long now = maid.world.getTotalWorldTime();
-                long last = ItemSlashBlade.LastActionTime.get(tag);
-                int rank = StylishRankManager.getStylishRank(maid);
-                double reset = ComboSequence.Saya2.comboResetTicks * 0.4D;
-                if (rank >= 5 && (double) (now - last) >= reset) {
-                    return ComboSequence.SIai;
-                }
-                return ComboSequence.Battou;
-            }
-            case Kiriage:
-                // 玩家在这里会按 SB.MCS 的第 5 位决定 Kiriorosi / Saya1；女仆没有玩家数据，取 Saya1
-                return ComboSequence.Saya1;
-            case RapidSlash:
-                return ComboSequence.RapidSlashEnd;
-            case SIai:
-                return ComboSequence.SSlashEdge;
-            case SSlashEdge:
-                return ComboSequence.SReturnEdge;
-            case SReturnEdge:
-                return ComboSequence.SSlashBlade;
-            default:
-                if (ItemSlashBlade.hasOffhandSword(stack, maid)) {
-                    return ComboSequence.Force1;
-                }
-                return ComboSequence.Saya1;
+        if (!maid.onGround) {
+            // 左键的空中分支（SB.MCS 跳跃连段）依赖玩家数据；女仆按最普通的一档处理
+            return ComboSequence.Iai;
         }
+        return current == ComboSequence.Kiriage ? ComboSequence.Kiriorosi : ComboSequence.Kiriage;
     }
 }

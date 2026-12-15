@@ -2,12 +2,15 @@ package com.mfn233.tlmslashbladefix.event;
 
 import com.github.tartaricacid.touhoulittlemaid.api.AbstractEntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mfn233.tlmslashbladefix.ModConfig;
+import com.mfn233.tlmslashbladefix.compat.MaidCombat;
 import com.mfn233.tlmslashbladefix.compat.SlashBladeHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.NonNullList;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -67,6 +70,17 @@ public class MaidEvents {
     private static void cleanup(NonNullList<ItemStack> stacks) {
         for (int i = 0; i < stacks.size(); i++) {
             SlashBladeHelper.stripLegacyAdjustTags(stacks.get(i));
+        }
+    }
+
+    /**
+     * 女仆的右键 + SA 状态机（服务端逻辑，见 {@link MaidCombat}）。
+     * LivingUpdateEvent 在 EntityLivingBase.onUpdate 中触发，客户端和服务端各一次。
+     */
+    @SubscribeEvent
+    public void onMaidLivingUpdate(LivingEvent.LivingUpdateEvent event) {
+        if (event.getEntityLiving() instanceof EntityMaid) {
+            MaidCombat.tick((EntityMaid) event.getEntityLiving());
         }
     }
 }

@@ -23,6 +23,10 @@ public final class ModConfig {
     public static boolean cleanupLegacyTags = true;
     /** 女仆攻击时是否复现玩家左键的拔刀剑连段效果。 */
     public static boolean enableMaidAttack = true;
+    /** 女仆在战斗中是否模拟右键（右键连段 + 蓄力放 SA）。 */
+    public static boolean enableMaidRightClick = true;
+    /** 女仆放完 SA 后，下一次右键的间隔（tick）。 */
+    public static int maidRightClickCooldownTicks = 40;
 
     private ModConfig() {
     }
@@ -39,7 +43,11 @@ public final class ModConfig {
         cleanupLegacyTags = config.getBoolean("cleanupLegacyTags", general, true,
                 "Remove adjustX/Y/Z from SlashBlades when the values are exactly the ones the old TLM entry wrote.");
         enableMaidAttack = config.getBoolean("enableMaidAttack", general, true,
-                "Maid attacks with a SlashBlade follow the player's left-click combo flow (no right-click / SA).");
+                "Maid attacks with a SlashBlade follow the player's left-click flow.");
+        enableMaidRightClick = config.getBoolean("enableMaidRightClick", general, true,
+                "Maid in combat emulates a player right-click with a SlashBlade: right-click combo, then charge and release SA.");
+        maidRightClickCooldownTicks = config.getInt("maidRightClickCooldownTicks", general, 40, 1, 72000,
+                "Ticks between a released SA and the next emulated right-click.");
 
         maidAdjustX = config.getFloat("maidAdjustX", general, -1.5F, -100.0F, 100.0F,
                 "Maid hand offset X (raw SlashBlade NBT unit).");

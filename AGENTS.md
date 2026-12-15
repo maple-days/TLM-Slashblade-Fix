@@ -11,9 +11,10 @@
    - 同时**禁用旧入口**：用 `InteractMaidEvent`（HIGHEST 优先级，抢在车万女仆的 `SlashBladeEvent` 前）取消「潜行 + 木棍右击（且女仆手里有拔刀剑）」。
    - 自动清理旧入口留下的 NBT：`PlayerTickEvent` 每秒扫一遍玩家背包，只有 `adjustX/Y/Z` **恰好**等于旧入口写的三个数时才删除。
 2. **女仆不会用拔刀剑** —— 1.12.2 的 `TaskAttack` 用原版 `EntityAIAttackMelee`，命中走 `EntityMaid.attackEntityAsMob`，完全不碰拔刀剑。
-   - 本 mod 在 `EntityMaid.func_70652_k(Entity)` 的 TAIL 注入：主手是拔刀剑且任务为攻击时，复现玩家左键（`ItemSlashBlade.onLeftClickEntity`）的连段：推进 `ComboSequence`、写 `LastActionTime`、把目标的 `hurtResistantTime` 清 0（连段依赖它）、播放挥砍音效；Force5 / Force6 / SSlashBlade 走 `doSlashBladeAttack`。
-   - **不处理**右键与 SA（女仆本来就没有右键）。
-   - 高版本的 `AttackManager.doSlash` / `CapabilitySlashBlade` 在 1.12.2 r33 里不存在，因此没有照搬高版本代码：r33 里能吃 `EntityLivingBase` 的斩击入口是 `ItemSlashBlade#doSlashBladeAttack(ItemStack, EntityLivingBase, ComboSequence)`。
+   - **左键**：在 `EntityMaid.func_70652_k(Entity)` 的 TAIL 注入：主手是拔刀剑且任务为攻击时，复现玩家左键（`ItemSlashBlade.onLeftClickEntity`）：推进 `ComboSequence`、写 `LastActionTime`、把目标的 `hurtResistantTime` 清 0（连段依赖它）、播放挥砍音效。
+     - **注意连段树**：r33 的 `getNextComboSeq(stack, current, boolean, player)` 里这个布尔值不是"是否潜行"，而是右键标志：左键 `onLeftClickEntity` 传 `false`（地面 = `Kiriage ⇄ Kiriorosi`，空中 = `Iai`），右键 `nextAttackSequence` 传 `true`（`Saya1 → Saya2 → Battou → ...` 那条长链）。两条链不能混用。
+   - **右键 + SA**：女仆没有输入，由 `MaidCombat` 状态机（服务端 `LivingUpdateEvent`）决定：处于攻击任务、手持拔刀剑、有存活目标且距离 ≤ 6 格、且刀的 `SwordType` 含 `Enchanted` 且未 `Broken` 时，每隔 `maidRightClickCooldownTicks`（默认 40）tick 用 `ItemSlashBlade.onItemRightClick` 模拟一次右键（右键连段 + 开始蓄力），等 `RequiredChargeTick`（r33 默认 15）后调 `doChargeAttack` 放 SA。中途换刀/换手/丢目标就取消。
+   - 右键连段、蓄力、SA 的公开 API 在 r33 只接受 `EntityPlayer`（`onItemRightClick`、`doChargeAttack`、`SpecialAttackBase.doSpacialAttack`），所以用 `MaidProxyPlayer extends EntityPlayer`：不加入世界、不 tick、不参与同步，每次用前把女仆的位置/朝向/装备/攻击力同步过去；背包里放的是女仆手里那把 ItemStack 的**同一对象**（不是 copy）。高版本的 `AttackManager.doSlash` / `CapabilitySlashBlade` 在 r33 里不存在。
 
 ## 安装 / 构建
 
@@ -33,9 +34,12 @@
 | `disableStickAdjust` | true | 禁用潜行+木棍右击女仆调整旧入口 |
 | `cleanupLegacyTags` | true | 自动清理旧入口写入的 adjustX/Y/Z（精确匹配才删） |
 | `enableMaidAttack` | true | 女仆攻击复现玩家左键连段 |
+| `enableMaidRightClick` | true | 女仆战斗中模拟右键（右键连段 + 蓄力放 SA） |
+| `maidRightClickCooldownTicks` | 40 | 放完 SA 到下一次右键的间隔（tick） |
 
 ## 已知限制 / 未验证
 
-- 高版本 TLM 的 `swing()` 钩子和 `AttackManager.doSlash` 体系与 1.12.2 不同，**没有移植**；当前只做了左键连段模拟。
-- 玩家左键里依赖 `EntityPlayer` 的位移/粒子/网络效果无法在女仆身上完全复现；空中连段（SB.MCS 跳跃攻击）未模拟，地面连段按 1.12.2 r33 字节码逐项对应。
+- 高版本 TLM 的 `swing()` 钩子和 `AttackManager.doSlash` 体系与 1.12.2 不同，**没有移植**。
+- 玩家左键里依赖 `EntityPlayer` 的位移/粒子/网络效果无法在女仆身上完全复现；空中连段（SB.MCS 跳跃攻击）未模拟，地面左键链（`Kiriage ⇄ Kiriorosi`）按 1.12.2 r33 字节码逐项对应；右键链交给 r33 自己的 `onItemRightClick`。
+- 右键/SA 走的是 `EntityPlayer` 代理，SA 内部仍以代理为施放者（位置与女仆一致）。如果某个 SA 需要"玩家必须是世界里的真实实体"（按 entityId 回溯之类），可能表现异常。
 - 未在游戏里实测（本环境不能启动游戏）；所有结论来自 1.12.2 源码与字节码。

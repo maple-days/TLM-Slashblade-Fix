@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- 女仆战斗中模拟右键：右键连段（`ItemSlashBlade.onItemRightClick`）+ 蓄力后释放 SA（`doChargeAttack`，仅 `Enchanted` 且未断的刀）；参数可配置
+- 修正左键连段：1.12.2 r33 的左键走 `getNextComboSeq(..., false, ...)` 分支（地面 `Kiriage ⇄ Kiriorosi`、空中 `Iai`）；0.1.0 误用了右键分支（`Saya1 → Saya2 → ...`）
+- 新增 `MaidProxyPlayer`：仅在服务端使用、不加入世界，用来容器化运行只接受 `EntityPlayer` 的拔刀剑代码
+
 ## 0.1.0
 
 - 女仆手持拔刀剑时改用本 mod 的固定偏移（默认 -1.5 / -5.5 / 2.5，可在配置中改），不再依赖/修改拔刀剑 NBT
