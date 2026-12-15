@@ -7,6 +7,9 @@ import java.io.File;
 /**
  * 配置文件。默认值就是实测可用的一组（来自车万女仆自带的木棍调整值）：
  * adjustX = -1.5, adjustY = -5.5, adjustZ = 2.5。
+ *
+ * <p>配置界面（Forge 自带的 {@code GuiConfig}）直接读写这里的
+ * {@link Configuration}，关界面时调用 {@link #saveAndSync()} 写盘并刷新静态字段。
  */
 public final class ModConfig {
 
@@ -42,12 +45,39 @@ public final class ModConfig {
     /** 祭坛上的物品改为直接 Items 渲染（绕开 1.12.2 的 EntityItem + RenderManager.renderEntity 路径）。 */
     public static boolean directAltarItemRender = true;
 
+    /** 女仆手里带「经验修补」的拔刀剑可以用女仆自己的经验（TLM 的 EXP 数值）来自我修补。 */
+    public static boolean maidBladeExpRepair = true;
+    /** 自我修补的触发间隔（tick）；每触发一次消耗 1 点女仆经验。 */
+    public static int maidBladeExpRepairIntervalTicks = 1;
+
+    private static Configuration configuration;
+
     private ModConfig() {
     }
 
     public static void load(File file) {
-        Configuration config = new Configuration(file);
-        config.load();
+        configuration = new Configuration(file);
+        configuration.load();
+        readValues(configuration);
+        if (configuration.hasChanged()) {
+            configuration.save();
+        }
+    }
+
+    /** 配置界面（GuiConfig）改完值后由界面调用：写盘并刷新静态字段。 */
+    public static void saveAndSync() {
+        if (configuration != null) {
+            readValues(configuration);
+            configuration.save();
+        }
+    }
+
+    /** 当前持有的 Forge 配置对象（配置界面用）。 */
+    public static Configuration getConfiguration() {
+        return configuration;
+    }
+
+    private static void readValues(Configuration config) {
         final String general = "general";
 
         fixMaidRender = config.getBoolean("fixMaidRender", general, true,
@@ -76,15 +106,16 @@ public final class ModConfig {
         directAltarItemRender = config.getBoolean("directAltarItemRender", general, true,
                 "Render the item on the maid's altar directly with RenderItem instead of the cached EntityItem path.");
 
+        maidBladeExpRepair = config.getBoolean("maidBladeExpRepair", general, true,
+                "Let a maid's Mending SlashBlade consume the maid's own EXP (TLM exp value) to repair itself.");
+        maidBladeExpRepairIntervalTicks = config.getInt("maidBladeExpRepairIntervalTicks", general, 1, 1, 72000,
+                "Ticks between repair steps; each step consumes 1 maid EXP point.");
+
         maidAdjustX = config.getFloat("maidAdjustX", general, -1.5F, -100.0F, 100.0F,
                 "Maid hand offset X (raw SlashBlade NBT unit).");
         maidAdjustY = config.getFloat("maidAdjustY", general, -5.5F, -100.0F, 100.0F,
                 "Maid hand offset Y (raw SlashBlade NBT unit).");
         maidAdjustZ = config.getFloat("maidAdjustZ", general, 2.5F, -100.0F, 100.0F,
                 "Maid hand offset Z (raw SlashBlade NBT unit).");
-
-        if (config.hasChanged()) {
-            config.save();
-        }
     }
 }

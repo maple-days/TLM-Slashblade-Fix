@@ -20,7 +20,8 @@ import org.apache.logging.log4j.Logger;
  */
 @Mod(modid = Tags.MOD_ID, name = Tags.MOD_NAME, version = Tags.VERSION,
         dependencies = "required-after:touhou_little_maid;required-after:flammpfeil.slashblade",
-        acceptableRemoteVersions = "*")
+        acceptableRemoteVersions = "*",
+        guiFactory = "com.mfn233.tlmslashbladefix.client.GuiFactory")
 public class TLMSlashBladeFix {
 
     public static final Logger LOGGER = LogManager.getLogger(Tags.MOD_NAME);
@@ -32,6 +33,9 @@ public class TLMSlashBladeFix {
         if (event.getSide() == Side.CLIENT) {
             // 客户端专用事件（Xaero 死亡坐标点击、P 点 HUD）只在客户端注册
             MinecraftForge.EVENT_BUS.register(new com.mfn233.tlmslashbladefix.event.ClientEvents());
+            // 客户端命令 /tlmslashbladefix config 打开配置界面
+            net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(
+                    new com.mfn233.tlmslashbladefix.client.CommandTlmFix());
         }
         LOGGER.info("{} loaded: maid SlashBlade compat is active", Tags.MOD_NAME);
     }

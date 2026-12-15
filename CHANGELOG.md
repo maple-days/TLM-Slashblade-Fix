@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- 女仆手里的经验修补（Mending）拔刀剑现在会消耗女仆自己的经验（TLM EXP 数值）来自我修补，换算同原版 Mending（1 点经验 = 2 点耐久，按 `Item.getXpRepairRatio`）
+- 新增游戏内配置界面：模组列表里本 mod 的「配置」按钮，或客户端命令 `/tlmslashbladefix config`（别名 `/tlmfix`）
+
 ## 0.1.4
 
 - 新增 Xaero's Minimap 兼容：女仆死亡位置消息的坐标可点击，生成 `xaero_waypoint_add:` 命令走 Xaero 的路径点新建界面（JourneyMap 的 `/jm wpedit` 保留）

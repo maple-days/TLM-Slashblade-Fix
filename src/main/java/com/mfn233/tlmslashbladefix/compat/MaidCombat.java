@@ -5,6 +5,8 @@ import com.mfn233.tlmslashbladefix.ModConfig;
 import com.mfn233.tlmslashbladefix.TLMSlashBladeFix;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.init.Enchantments;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
@@ -152,6 +154,7 @@ public final class MaidCombat {
         if (maid == null || maid.world == null || maid.world.isRemote) {
             return;
         }
+        repairWithExperience(maid);
         if (!ModConfig.enableMaidRightClick) {
             return;
         }
@@ -206,6 +209,66 @@ public final class MaidCombat {
         if (result != null && result.getType() == EnumActionResult.SUCCESS) {
             state.chargeEndTick = now + Math.max(1, ItemSlashBlade.RequiredChargeTick);
         }
+    }
+
+    /**
+     * 让女仆手里的「经验修补（Mending）」拔刀剑可以用**女仆自己的经验**（TLM 的 EXP 数值，
+     * 也就是女仆 GUI 里显示的那个经验）来自我修补。
+     *
+     * <p>为什么需要：玩家手里拔刀剑的「自我修补」是原版 Mending —— 捡到经验球时
+     * {@code EntityXPOrb.onCollideWithPlayer} 会调
+     * {@code EnchantmentHelper.getEnchantedItem(Enchantments.MENDING, player)}，
+     * 按 1 点经验 → {@code Item.getXpRepairRatio(stack)}（默认 2）点耐久修补
+     * （1.12.2 原版 {@code EntityXPOrb.onCollideWithPlayer} 源码）。
+     * 车万女仆的 {@code pickupXPOrb} 虽然也写了 Mending 分支，但它只处理**刚捡到的经验球**；
+     * 女仆已有的 EXP（{@code getExp()}，来自经验球 / 经验瓶交互）不会拿去修刀。
+     *
+     * <p>这里按同样的换算率消耗女仆的 EXP：每 {@code maidBladeExpRepairIntervalTicks}
+     * tick 消耗 1 点经验、修补 {@code round(getXpRepairRatio(stack))} 点耐久（默认 2）。
+     * 只处理带 Mending 的拔刀剑；主手优先，主手不是再看副手。
+     */
+    private static void repairWithExperience(EntityMaid maid) {
+        if (!ModConfig.maidBladeExpRepair) {
+            return;
+        }
+        int interval = Math.max(1, ModConfig.maidBladeExpRepairIntervalTicks);
+        if (maid.ticksExisted % interval != 0) {
+            return;
+        }
+        int exp = maid.getExp();
+        if (exp <= 0) {
+            return;
+        }
+        ItemStack stack = maid.getHeldItemMainhand();
+        if (!isMendingBlade(stack)) {
+            stack = maid.getHeldItemOffhand();
+            if (!isMendingBlade(stack)) {
+                return;
+            }
+        }
+        int damage = stack.getItemDamage();
+        if (damage <= 0) {
+            return;
+        }
+        float ratio = stack.getItem().getXpRepairRatio(stack);
+        if (ratio <= 0.0F) {
+            return;
+        }
+        int repair = Math.min(Math.round(ratio), damage);
+        if (repair <= 0) {
+            return;
+        }
+        int consumed = Math.max(1, Math.round(repair / ratio));
+        if (exp < consumed) {
+            return;
+        }
+        stack.setItemDamage(damage - repair);
+        maid.setExp(exp - consumed);
+    }
+
+    private static boolean isMendingBlade(ItemStack stack) {
+        return SlashBladeHelper.isSlashBlade(stack)
+                && EnchantmentHelper.getEnchantmentLevel(Enchantments.MENDING, stack) > 0;
     }
 
     private static void releaseSpecialAttack(EntityMaid maid, ItemStack stack, ItemSlashBlade blade) {
