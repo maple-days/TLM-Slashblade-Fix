@@ -6,6 +6,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mfn233.tlmslashbladefix.ModConfig;
 import com.mfn233.tlmslashbladefix.compat.MaidCombat;
 import com.mfn233.tlmslashbladefix.compat.SlashBladeHelper;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -79,8 +80,14 @@ public class MaidEvents {
      */
     @SubscribeEvent
     public void onMaidLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (event.getEntityLiving() instanceof EntityMaid) {
-            MaidCombat.tick((EntityMaid) event.getEntityLiving());
+        EntityLivingBase entity = event.getEntityLiving();
+        if (entity == null || entity.world == null || entity.world.isRemote) {
+            return;
+        }
+        // 把被代理吸引的仇恨还原到女仆（在实体自己的 AI 运行之前，每只生物都检查）
+        MaidCombat.fixProxyAggro(entity);
+        if (entity instanceof EntityMaid) {
+            MaidCombat.tick((EntityMaid) entity);
         }
     }
 }

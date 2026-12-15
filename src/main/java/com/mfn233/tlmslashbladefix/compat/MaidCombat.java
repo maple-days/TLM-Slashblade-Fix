@@ -5,6 +5,8 @@ import com.mfn233.tlmslashbladefix.ModConfig;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ActionResult;
@@ -48,6 +50,40 @@ public final class MaidCombat {
     }
 
     private MaidCombat() {
+    }
+
+    /**
+     * 代理造成的伤害会让被打的实体把 {@code revengeTarget} / {@code attackTarget} 指向代理
+     * （一个**不在世界里**的 EntityPlayer）。怪会去攻击这个幽灵玩家，进而触发
+     * Universal Tweaks 的 DamageTilt 之类把 EntityPlayer 强转 EntityPlayerMP 的崩溃
+     * （2026-12-15 19:13 的 server crash）。
+     *
+     * <p>在实体自己的 {@code LivingUpdateEvent}（AI 运行之前）把指向代理的仇恨改回对应女仆；
+     * 女仆已死/已卸载就清空。配合 {@link MaidProxyPlayer#attackEntityFrom} 永远返回 false 兜底。
+     */
+    public static void fixProxyAggro(EntityLivingBase entity) {
+        if (entity == null || entity.world == null || entity.world.isRemote) {
+            return;
+        }
+        EntityLivingBase revenge = entity.getRevengeTarget();
+        if (revenge instanceof MaidProxyPlayer) {
+            entity.setRevengeTarget(resolveMaid((MaidProxyPlayer) revenge, entity));
+        }
+        if (entity instanceof EntityLiving) {
+            EntityLiving living = (EntityLiving) entity;
+            EntityLivingBase target = living.getAttackTarget();
+            if (target instanceof MaidProxyPlayer) {
+                living.setAttackTarget(resolveMaid((MaidProxyPlayer) target, entity));
+            }
+        }
+    }
+
+    private static EntityMaid resolveMaid(MaidProxyPlayer proxy, EntityLivingBase victim) {
+        EntityMaid maid = proxy.getLinkedMaid();
+        if (maid == null || !maid.isEntityAlive() || maid.world != victim.world) {
+            return null;
+        }
+        return maid;
     }
 
     public static void tick(EntityMaid maid) {

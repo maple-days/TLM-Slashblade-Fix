@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- 修正女仆持刀位置：补上 `LayerSlashBlade.render` 的 adjustX/Y/Z 重定向（0.1.1 只改了 `ItemRendererBaseWeapon`，而女仆的刀实际由 LayerSlashBlade 画）
+- 修正右键/SA 导致的服务端崩溃：把被打怪指向 `MaidProxyPlayer` 的 revengeTarget/attackTarget 还原为女仆；代理 `attackEntityFrom` 一律拒绝
+- 修复 mod description 乱码：`mod_description` 改为与兄弟仓库一致的 ASCII 英文（Gradle 以 ISO-8859-1 读 `gradle.properties`）
+
 ## 0.1.1
 
 - 女仆战斗中模拟右键：右键连段（`ItemSlashBlade.onItemRightClick`）+ 蓄力后释放 SA（`doChargeAttack`，仅 `Enchanted` 且未断的刀）；参数可配置

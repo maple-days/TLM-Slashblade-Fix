@@ -6,8 +6,12 @@
 
 ## 解决什么
 
-1. **女仆拿拔刀剑位置不对** —— 1.12.2 的拔刀剑走 `RenderLivingEvent.Pre` 渲染非玩家实体的手持刀（`ItemRendererBaseWeapon.RenderLivingEventPre` → `render(EntityLivingBase, float)`），从刀 NBT 读 `adjustX/Y/Z`（除以 10，Y/Z 取负）。车万女仆自带的入口是「潜行 + 木棍右击女仆」，把 `adjustX=-1.5, adjustY=-5.5, adjustZ=2.5` 写进刀里 —— 位置是对了，但这 NBT 是**刀本身**的，回到玩家手上也会偏低，而且改不回来。
-   - 本 mod 把 `render(EntityLivingBase, float, boolean)` 里那三处 `getFloat("adjustX/Y/Z")` 重定向：实体是车万女仆时直接返回配置里的固定偏移（默认就是实测可用的 -1.5 / -5.5 / 2.5），**不写刀 NBT**。
+1. **女仆拿拔刀剑位置不对** —— 1.12.2 的拔刀剑有**两条**渲染路径都会读刀 NBT 的 `adjustX/Y/Z`（除以 10，Y/Z 取负）：
+   - `ItemRendererBaseWeapon.RenderLivingEventPre` → `render(EntityLivingBase, float, boolean)`（非玩家实体）；
+   - `LayerSlashBlade.render(EntityLivingBase, float)`（`CoreProxyClient` 给**所有** RenderLivingBase 都 addLayer，女仆实际看到的那把刀就是这条画的）。
+   车万女仆自带的入口是「潜行 + 木棍右击女仆」，把 `adjustX=-1.5, adjustY=-5.5, adjustZ=2.5` 写进刀里 —— 位置是对了，但这 NBT 是**刀本身**的，回到玩家手上也会偏低，而且改不回来。
+   - 本 mod 给两条路径各写了一个 mixin（`MixinItemRendererBaseWeapon`、`MixinLayerSlashBlade`），把其中那三处 `getFloat("adjustX/Y/Z")` 重定向：实体是车万女仆时直接返回配置里的固定偏移（默认就是实测可用的 -1.5 / -5.5 / 2.5），**不写刀 NBT**。
+   - 0.1.1 只改了 `ItemRendererBaseWeapon` 一条，所以位置仍不对；0.1.2 补上 `LayerSlashBlade` 那条。
    - 同时**禁用旧入口**：用 `InteractMaidEvent`（HIGHEST 优先级，抢在车万女仆的 `SlashBladeEvent` 前）取消「潜行 + 木棍右击（且女仆手里有拔刀剑）」。
    - 自动清理旧入口留下的 NBT：`PlayerTickEvent` 每秒扫一遍玩家背包，只有 `adjustX/Y/Z` **恰好**等于旧入口写的三个数时才删除。
 2. **女仆不会用拔刀剑** —— 1.12.2 的 `TaskAttack` 用原版 `EntityAIAttackMelee`，命中走 `EntityMaid.attackEntityAsMob`，完全不碰拔刀剑。
@@ -15,6 +19,7 @@
      - **注意连段树**：r33 的 `getNextComboSeq(stack, current, boolean, player)` 里这个布尔值不是"是否潜行"，而是右键标志：左键 `onLeftClickEntity` 传 `false`（地面 = `Kiriage ⇄ Kiriorosi`，空中 = `Iai`），右键 `nextAttackSequence` 传 `true`（`Saya1 → Saya2 → Battou → ...` 那条长链）。两条链不能混用。
    - **右键 + SA**：女仆没有输入，由 `MaidCombat` 状态机（服务端 `LivingUpdateEvent`）决定：处于攻击任务、手持拔刀剑、有存活目标且距离 ≤ 6 格、且刀的 `SwordType` 含 `Enchanted` 且未 `Broken` 时，每隔 `maidRightClickCooldownTicks`（默认 40）tick 用 `ItemSlashBlade.onItemRightClick` 模拟一次右键（右键连段 + 开始蓄力），等 `RequiredChargeTick`（r33 默认 15）后调 `doChargeAttack` 放 SA。中途换刀/换手/丢目标就取消。
    - 右键连段、蓄力、SA 的公开 API 在 r33 只接受 `EntityPlayer`（`onItemRightClick`、`doChargeAttack`、`SpecialAttackBase.doSpacialAttack`），所以用 `MaidProxyPlayer extends EntityPlayer`：不加入世界、不 tick、不参与同步，每次用前把女仆的位置/朝向/装备/攻击力同步过去；背包里放的是女仆手里那把 ItemStack 的**同一对象**（不是 copy）。高版本的 `AttackManager.doSlash` / `CapabilitySlashBlade` 在 r33 里不存在。
+   - **代理的仇恨清理**：SA/右键伤害的伤害源实体是代理，被打的怪会把 `revengeTarget` / `attackTarget` 指向代理（一个不在世界里的 EntityPlayer），进而去攻击它 —— 0.1.1 因此触发了 Universal Tweaks DamageTilt 的 `EntityPlayer → EntityPlayerMP` 强转崩溃。0.1.2 在每只生物的 `LivingUpdateEvent`（AI 之前）把指向代理的仇恨还原成对应女仆（女仆不在/已死则清空），并让 `MaidProxyPlayer.attackEntityFrom` 永远返回 false 兜底。
 
 ## 安装 / 构建
 

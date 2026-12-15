@@ -1,0 +1,65 @@
+package com.mfn233.tlmslashbladefix.mixin;
+
+import com.github.tartaricacid.touhoulittlemaid.api.AbstractEntityMaid;
+import com.mfn233.tlmslashbladefix.ModConfig;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.nbt.NBTTagCompound;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * 女仆持刀位置的修正（第二条渲染路径），同样不写拔刀剑 NBT。
+ *
+ * <h2>为什么除了 {@link MixinItemRendererBaseWeapon} 还要这个</h2>
+ * 1.12.2 的拔刀剑在客户端 {@code CoreProxyClient} 里给**所有** RenderLivingBase
+ * 加了一个 {@code LayerSlashBlade}（不只是玩家）；女仆手里的刀实际是由
+ * {@code LayerSlashBlade.render(EntityLivingBase, float)} 画出来的，它自己从
+ * {@code adjustX/Y/Z}（除以 10、Y/Z 取负）取偏移。只改
+ * {@code ItemRendererBaseWeapon.render} 对它不起作用 —— 这就是 0.1.1 位置仍不对的原因。
+ *
+ * <p>目标方法里恰好只有 3 处 {@code getFloat}（adjustX/Y/Z），同样按实体重定向：
+ * 女仆返回配置值，其他实体保持原样。
+ */
+@Mixin(targets = "mods.flammpfeil.slashblade.client.renderer.entity.layers.LayerSlashBlade", remap = false)
+public class MixinLayerSlashBlade {
+
+    @Unique
+    private static final ThreadLocal<Boolean> tlmslashbladefix$isMaid = new ThreadLocal<Boolean>();
+
+    @Inject(method = "render(Lnet/minecraft/entity/EntityLivingBase;F)V", at = @At("HEAD"))
+    private void tlmslashbladefix$enter(EntityLivingBase entity, float partialTicks, CallbackInfo ci) {
+        tlmslashbladefix$isMaid.set(Boolean.valueOf(entity instanceof AbstractEntityMaid));
+    }
+
+    @Inject(method = "render(Lnet/minecraft/entity/EntityLivingBase;F)V", at = @At("RETURN"))
+    private void tlmslashbladefix$exit(EntityLivingBase entity, float partialTicks, CallbackInfo ci) {
+        tlmslashbladefix$isMaid.remove();
+    }
+
+    @Redirect(
+            method = "render(Lnet/minecraft/entity/EntityLivingBase;F)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/nbt/NBTTagCompound;func_74760_g(Ljava/lang/String;)F"
+            )
+    )
+    private static float tlmslashbladefix$adjust(NBTTagCompound tag, String key) {
+        if (Boolean.TRUE.equals(tlmslashbladefix$isMaid.get()) && ModConfig.fixMaidRender) {
+            switch (key) {
+                case "adjustX":
+                    return ModConfig.maidAdjustX;
+                case "adjustY":
+                    return ModConfig.maidAdjustY;
+                case "adjustZ":
+                    return ModConfig.maidAdjustZ;
+                default:
+                    break;
+            }
+        }
+        return tag.getFloat(key);
+    }
+}

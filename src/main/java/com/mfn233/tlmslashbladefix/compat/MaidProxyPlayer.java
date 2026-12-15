@@ -5,6 +5,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.EnumHand;
 import net.minecraft.world.World;
 
@@ -38,6 +39,9 @@ public class MaidProxyPlayer extends EntityPlayer {
     private static final GameProfile PROFILE = new GameProfile(
             UUID.fromString("6f9d3b0e-2f6c-4e8f-a0b7-1f4f0d0a7c11"), "TLM-Slashblade-Fix");
 
+    /** 这个代理代表的女仆；SA 伤害以代理为施放者时，用来把仇恨/击杀者还原到女仆身上。 */
+    private EntityMaid linkedMaid;
+
     public MaidProxyPlayer(World world) {
         super(world, PROFILE);
     }
@@ -52,10 +56,25 @@ public class MaidProxyPlayer extends EntityPlayer {
         return false;
     }
 
+    public EntityMaid getLinkedMaid() {
+        return this.linkedMaid;
+    }
+
+    /**
+     * 代理不参与任何受击流程：它没有真正进世界，也不该被怪当成可攻击的真实玩家。
+     * 拒绝所有伤害（返回 false 且不调 super），避免走到击退 / 受击事件 ——
+     * Universal Tweaks 的 DamageTilt 之类会在这里把 EntityPlayer 强转成 EntityPlayerMP 而崩。
+     */
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        return false;
+    }
+
     /**
      * 把女仆当前状态镜像到代理上。代理不 tick，所以每用一次前都同步。
      */
     public void syncFrom(EntityMaid maid, ItemStack mainHand, ItemStack offHand) {
+        this.linkedMaid = maid;
         this.world = maid.world;
         this.width = maid.width;
         this.height = maid.height;
