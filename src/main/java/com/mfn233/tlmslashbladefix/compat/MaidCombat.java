@@ -2,17 +2,20 @@ package com.mfn233.tlmslashbladefix.compat;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.mfn233.tlmslashbladefix.ModConfig;
+import com.mfn233.tlmslashbladefix.TLMSlashBladeFix;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
 
+import java.lang.reflect.Field;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -75,6 +78,65 @@ public final class MaidCombat {
             if (target instanceof MaidProxyPlayer) {
                 living.setAttackTarget(resolveMaid((MaidProxyPlayer) target, entity));
             }
+        }
+        fixAttackingPlayer(entity);
+    }
+
+    /** EntityLivingBase.attackingPlayer（protected，运行时 SRG 名 field_70717_bb）。用反射缓存一次。 */
+    private static Field attackingPlayerField;
+    private static boolean attackingPlayerFieldResolved;
+
+    private static Field getAttackingPlayerField() {
+        if (!attackingPlayerFieldResolved) {
+            attackingPlayerFieldResolved = true;
+            try {
+                Field field;
+                try {
+                    field = EntityLivingBase.class.getDeclaredField("attackingPlayer");
+                } catch (NoSuchFieldException e) {
+                    // 生产环境（SRG）字段名
+                    field = EntityLivingBase.class.getDeclaredField("field_70717_bb");
+                }
+                field.setAccessible(true);
+                attackingPlayerField = field;
+            } catch (Throwable t) {
+                TLMSlashBladeFix.LOGGER.warn("TLM-Slashblade-Fix: cannot resolve attackingPlayer field: {}", t.toString());
+            }
+        }
+        return attackingPlayerField;
+    }
+
+    /**
+     * 受击时 {@code attackEntityFrom} 会把 {@code attackingPlayer} 设成伤害源的 true source ——
+     * 也就是我们的代理（EntityPlayer）。怪死时 {@code onDeathUpdate} 会把它传给
+     * {@code ForgeEventFactory.getExperienceDrop(entity, attackingPlayer, xp)}，
+     * Nebula 的 PlayerHurtMobEvent 会把它强转 EntityPlayerMP 而崩
+     * （2026-12-15 19:33 的 server crash）。
+     *
+     * <p>这里换回女仆的**主人**（若在线），没有就清空。这样既避免强转崩溃，
+     * 又让"女仆击杀"在经验/统计上仍算主人的。
+     */
+    private static void fixAttackingPlayer(EntityLivingBase entity) {
+        Field field = getAttackingPlayerField();
+        if (field == null) {
+            return;
+        }
+        try {
+            Object current = field.get(entity);
+            if (!(current instanceof MaidProxyPlayer)) {
+                return;
+            }
+            EntityMaid maid = ((MaidProxyPlayer) current).getLinkedMaid();
+            EntityPlayer replacement = null;
+            if (maid != null && maid.isEntityAlive()) {
+                EntityLivingBase owner = maid.getOwner();
+                if (owner instanceof EntityPlayer) {
+                    replacement = (EntityPlayer) owner;
+                }
+            }
+            field.set(entity, replacement);
+        } catch (Throwable ignored) {
+            // 反射失败不影响正常游戏
         }
     }
 

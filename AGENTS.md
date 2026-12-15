@@ -20,6 +20,7 @@
    - **右键 + SA**：女仆没有输入，由 `MaidCombat` 状态机（服务端 `LivingUpdateEvent`）决定：处于攻击任务、手持拔刀剑、有存活目标且距离 ≤ 6 格、且刀的 `SwordType` 含 `Enchanted` 且未 `Broken` 时，每隔 `maidRightClickCooldownTicks`（默认 40）tick 用 `ItemSlashBlade.onItemRightClick` 模拟一次右键（右键连段 + 开始蓄力），等 `RequiredChargeTick`（r33 默认 15）后调 `doChargeAttack` 放 SA。中途换刀/换手/丢目标就取消。
    - 右键连段、蓄力、SA 的公开 API 在 r33 只接受 `EntityPlayer`（`onItemRightClick`、`doChargeAttack`、`SpecialAttackBase.doSpacialAttack`），所以用 `MaidProxyPlayer extends EntityPlayer`：不加入世界、不 tick、不参与同步，每次用前把女仆的位置/朝向/装备/攻击力同步过去；背包里放的是女仆手里那把 ItemStack 的**同一对象**（不是 copy）。高版本的 `AttackManager.doSlash` / `CapabilitySlashBlade` 在 r33 里不存在。
    - **代理的仇恨清理**：SA/右键伤害的伤害源实体是代理，被打的怪会把 `revengeTarget` / `attackTarget` 指向代理（一个不在世界里的 EntityPlayer），进而去攻击它 —— 0.1.1 因此触发了 Universal Tweaks DamageTilt 的 `EntityPlayer → EntityPlayerMP` 强转崩溃。0.1.2 在每只生物的 `LivingUpdateEvent`（AI 之前）把指向代理的仇恨还原成对应女仆（女仆不在/已死则清空），并让 `MaidProxyPlayer.attackEntityFrom` 永远返回 false 兜底。
+   - **attackingPlayer 清理**：受击时 `EntityLivingBase.attackEntityFrom` 还会把 `attackingPlayer`（protected）设成伤害源 true source —— 也就是代理。怪死亡时 `onDeathUpdate` 会把它交给 `ForgeEventFactory.getExperienceDrop`，Nebula 的 PlayerHurtMobEvent 又把它强转 `EntityPlayerMP`（2026-12-15 19:33 的 server crash）。0.1.3 同样在 `LivingUpdateEvent` 里用反射（字段 `field_70717_bb` / `attackingPlayer`）把指向代理的 `attackingPlayer` 换回女仆的**主人**（在线时），没有则清空。
 
 ## 安装 / 构建
 

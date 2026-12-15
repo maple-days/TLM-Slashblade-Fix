@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- 修正女仆击杀怪物后服务器崩溃：`EntityLivingBase.attackingPlayer` 被设成了代理，死亡掉落经验时被其他 mod 强转 `EntityPlayerMP`（Nebula PlayerHurtMobEvent）。清理逻辑改为把它换回女仆的主人（在线时）或清空
+
 ## 0.1.2
 
 - 修正女仆持刀位置：补上 `LayerSlashBlade.render` 的 adjustX/Y/Z 重定向（0.1.1 只改了 `ItemRendererBaseWeapon`，而女仆的刀实际由 LayerSlashBlade 画）
