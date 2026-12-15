@@ -18,6 +18,14 @@ public final class ModConfig {
     public static float maidAdjustY = -5.5F;
     public static float maidAdjustZ = 2.5F;
 
+    /**
+     * 女仆副手拔刀剑「背在背上」（LayerSlashBlade.renderBack 的 standby 渲染）的偏移。
+     * 默认和手持偏移相同（用户实测推测一致）。
+     */
+    public static float maidBackAdjustX = -1.5F;
+    public static float maidBackAdjustY = -5.5F;
+    public static float maidBackAdjustZ = 2.5F;
+
     /** 是否修正女仆手持拔刀剑的位置。 */
     public static boolean fixMaidRender = true;
     /** 是否禁用「潜行 + 木棍右击女仆」这一旧入口。 */
@@ -125,5 +133,12 @@ public final class ModConfig {
                 "Maid hand offset Y (raw SlashBlade NBT unit).");
         maidAdjustZ = config.getFloat("maidAdjustZ", general, 2.5F, -100.0F, 100.0F,
                 "Maid hand offset Z (raw SlashBlade NBT unit).");
+
+        maidBackAdjustX = config.getFloat("maidBackAdjustX", general, -1.5F, -100.0F, 100.0F,
+                "Offhand blade-on-back offset X (LayerSlashBlade.renderBack, raw SlashBlade NBT unit).");
+        maidBackAdjustY = config.getFloat("maidBackAdjustY", general, -5.5F, -100.0F, 100.0F,
+                "Offhand blade-on-back offset Y (raw SlashBlade NBT unit).");
+        maidBackAdjustZ = config.getFloat("maidBackAdjustZ", general, 2.5F, -100.0F, 100.0F,
+                "Offhand blade-on-back offset Z (raw SlashBlade NBT unit).");
     }
 }

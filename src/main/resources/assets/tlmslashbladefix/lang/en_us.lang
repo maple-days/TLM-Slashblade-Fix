@@ -40,3 +40,10 @@ tlmslashbladefix.config.maidBladeExpRepairIntervalTicks.name=Blade repair interv
 tlmslashbladefix.config.maidBladeExpRepairIntervalTicks.comment=Ticks between self-repair steps (SlashBlade's own is 20 ticks).
 tlmslashbladefix.config.maidBladeExpRepairExpCost.name=Blade repair EXP cost
 tlmslashbladefix.config.maidBladeExpRepairExpCost.comment=Maid EXP points consumed per repair step (SlashBlade's normal blade uses 10 XP points).
+
+tlmslashbladefix.config.maidBackAdjustX.name=Offhand back-blade offset X
+tlmslashbladefix.config.maidBackAdjustX.comment=X offset for the offhand SlashBlade drawn on the back (LayerSlashBlade.renderBack), same unit as the adjustX NBT.
+tlmslashbladefix.config.maidBackAdjustY.name=Offhand back-blade offset Y
+tlmslashbladefix.config.maidBackAdjustY.comment=Y offset for the offhand SlashBlade drawn on the back, same unit as the adjustY NBT.
+tlmslashbladefix.config.maidBackAdjustZ.name=Offhand back-blade offset Z
+tlmslashbladefix.config.maidBackAdjustZ.comment=Z offset for the offhand SlashBlade drawn on the back, same unit as the adjustZ NBT.

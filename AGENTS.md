@@ -12,6 +12,7 @@
    车万女仆自带的入口是「潜行 + 木棍右击女仆」，把 `adjustX=-1.5, adjustY=-5.5, adjustZ=2.5` 写进刀里 —— 位置是对了，但这 NBT 是**刀本身**的，回到玩家手上也会偏低，而且改不回来。
    - 本 mod 给两条路径各写了一个 mixin（`MixinItemRendererBaseWeapon`、`MixinLayerSlashBlade`），把其中那三处 `getFloat("adjustX/Y/Z")` 重定向：实体是车万女仆时直接返回配置里的固定偏移（默认就是实测可用的 -1.5 / -5.5 / 2.5），**不写刀 NBT**。
    - 0.1.1 只改了 `ItemRendererBaseWeapon` 一条，所以位置仍不对；0.1.2 补上 `LayerSlashBlade` 那条。
+   - **副手刀背在背上**：`LayerSlashBlade.render(EntityLivingBase, float)` 里，副手也是拔刀剑且 `enabledOffhandRendering`（默认 true）时会调 `renderBack(offhandStack, entity, true, combo.mainHandCombo != null)` 把副手刀画到背后；`renderBack` 也读 `adjustX/Y/Z`（r33 字节码偏移 86~179，同样的 /10、Y/Z 取负），不在 `render` 那个 redirect 范围内，所以 0.1.8 之前背上的副手刀用的还是刀 NBT 的值（一般 0）。0.1.9 在 `MixinLayerSlashBlade` 里给 `renderBack(ItemStack, EntityLivingBase, boolean, boolean)` 加了同样的 redirect，女仆用 `maidBackAdjustX/Y/Z`（默认与手持偏移相同）。2 参重载只转发给 4 参，读 NBT 都在 4 参里。
    - 同时**禁用旧入口**：用 `InteractMaidEvent`（HIGHEST 优先级，抢在车万女仆的 `SlashBladeEvent` 前）取消「潜行 + 木棍右击（且女仆手里有拔刀剑）」。
    - 自动清理旧入口留下的 NBT：`PlayerTickEvent` 每秒扫一遍玩家背包，只有 `adjustX/Y/Z` **恰好**等于旧入口写的三个数时才删除。
 2. **女仆不会用拔刀剑** —— 1.12.2 的 `TaskAttack` 用原版 `EntityAIAttackMelee`，命中走 `EntityMaid.attackEntityAsMob`，完全不碰拔刀剑。
@@ -52,6 +53,7 @@
 |---|---|---|
 | `fixMaidRender` | true | 女仆持刀用本 mod 固定偏移渲染 |
 | `maidAdjustX/Y/Z` | -1.5 / -5.5 / 2.5 | 女仆持刀偏移（拔刀剑 NBT 原始单位） |
+| `maidBackAdjustX/Y/Z` | -1.5 / -5.5 / 2.5 | 副手刀背在背上的偏移（默认同手持） |
 | `disableStickAdjust` | true | 禁用潜行+木棍右击女仆调整旧入口 |
 | `cleanupLegacyTags` | true | 自动清理旧入口写入的 adjustX/Y/Z（精确匹配才删） |
 | `enableMaidAttack` | true | 女仆攻击复现玩家左键连段 |

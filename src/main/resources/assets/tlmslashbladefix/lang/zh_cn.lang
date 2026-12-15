@@ -40,3 +40,10 @@ tlmslashbladefix.config.maidBladeExpRepairIntervalTicks.name=妖刀修补间隔�
 tlmslashbladefix.config.maidBladeExpRepairIntervalTicks.comment=妖刀自我修复的触发间隔，同拔刀剑原版为 20 tick。
 tlmslashbladefix.config.maidBladeExpRepairExpCost.name=妖刀修补经验消耗
 tlmslashbladefix.config.maidBladeExpRepairExpCost.comment=每次修补消耗的女仆经验点数（拔刀剑原版普通妖刀一次 10 点经验）。
+
+tlmslashbladefix.config.maidBackAdjustX.name=副手背刀偏移 X
+tlmslashbladefix.config.maidBackAdjustX.comment=副手拔刀剑背在背上（LayerSlashBlade.renderBack）的位置偏移 X，单位同拔刀剑 NBT 的 adjustX。
+tlmslashbladefix.config.maidBackAdjustY.name=副手背刀偏移 Y
+tlmslashbladefix.config.maidBackAdjustY.comment=副手拔刀剑背在背上的位置偏移 Y，单位同拔刀剑 NBT 的 adjustY。
+tlmslashbladefix.config.maidBackAdjustZ.name=副手背刀偏移 Z
+tlmslashbladefix.config.maidBackAdjustZ.comment=副手拔刀剑背在背上的位置偏移 Z，单位同拔刀剑 NBT 的 adjustZ。

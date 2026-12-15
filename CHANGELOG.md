@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9
+
+- 修正女仆副手拔刀剑「背在背上」（`LayerSlashBlade.renderBack`）的渲染偏移：之前它读刀 NBT 的 `adjustX/Y/Z`（一般 0），现在女仆改用 `maidBackAdjustX/Y/Z`（默认与手持偏移相同）
+
 ## 0.1.8
 
 - 游戏内配置界面支持 i18n：配置项名称、说明、界面标题改从本 mod 的 `lang` 文件取（`zh_cn` / `en_us`），缺失翻译时回退到配置原文

@@ -3,6 +3,7 @@ package com.mfn233.tlmslashbladefix.mixin;
 import com.github.tartaricacid.touhoulittlemaid.api.AbstractEntityMaid;
 import com.mfn233.tlmslashbladefix.ModConfig;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -23,12 +24,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>目标方法里恰好只有 3 处 {@code getFloat}（adjustX/Y/Z），同样按实体重定向：
  * 女仆返回配置值，其他实体保持原样。
+ *
+ * <h2>副手刀「背在背上」</h2>
+ * 同一个 {@code render(EntityLivingBase, float)} 里，副手也是拔刀剑时（且
+ * {@code enabledOffhandRendering} 默认为 true）会调
+ * {@code renderBack(offhandStack, entity, true, mainHandCombo != null)} 把副手刀画到背后。
+ * {@code renderBack} 自己也会读刀 NBT 的 {@code adjustX/Y/Z}（r33 字节码偏移 86~179，
+ * 换算同样是 /10、Y/Z 取负），而它不在上面那个 redirect 的范围内 —— 所以副手刀背在背上时
+ * 用的还是刀 NBT 里的值（通常 0），位置不对。这里再给 {@code renderBack} 加一份重定向，
+ * 女仆用 {@code maidBackAdjustX/Y/Z}（默认和手持偏移相同）。
+ *
+ * <p>{@code renderBack} 的 2 参重载只是转发给 4 参版本，读 NBT 都在 4 参里，所以只需改 4 参。
  */
 @Mixin(targets = "mods.flammpfeil.slashblade.client.renderer.entity.layers.LayerSlashBlade", remap = false)
 public class MixinLayerSlashBlade {
 
     @Unique
     private static final ThreadLocal<Boolean> tlmslashbladefix$isMaid = new ThreadLocal<Boolean>();
+
+    @Unique
+    private static final ThreadLocal<Boolean> tlmslashbladefix$isMaidBack = new ThreadLocal<Boolean>();
 
     @Inject(method = "render(Lnet/minecraft/entity/EntityLivingBase;F)V", at = @At("HEAD"))
     private void tlmslashbladefix$enter(EntityLivingBase entity, float partialTicks, CallbackInfo ci) {
@@ -56,6 +71,43 @@ public class MixinLayerSlashBlade {
                     return ModConfig.maidAdjustY;
                 case "adjustZ":
                     return ModConfig.maidAdjustZ;
+                default:
+                    break;
+            }
+        }
+        return tag.getFloat(key);
+    }
+
+    @Inject(method = "renderBack(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityLivingBase;ZZ)V",
+            at = @At("HEAD"))
+    private void tlmslashbladefix$enterBack(ItemStack stack, EntityLivingBase entity, boolean force,
+                                            boolean charged, CallbackInfo ci) {
+        tlmslashbladefix$isMaidBack.set(Boolean.valueOf(entity instanceof AbstractEntityMaid));
+    }
+
+    @Inject(method = "renderBack(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityLivingBase;ZZ)V",
+            at = @At("RETURN"))
+    private void tlmslashbladefix$exitBack(ItemStack stack, EntityLivingBase entity, boolean force,
+                                           boolean charged, CallbackInfo ci) {
+        tlmslashbladefix$isMaidBack.remove();
+    }
+
+    @Redirect(
+            method = "renderBack(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityLivingBase;ZZ)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/nbt/NBTTagCompound;func_74760_g(Ljava/lang/String;)F"
+            )
+    )
+    private static float tlmslashbladefix$backAdjust(NBTTagCompound tag, String key) {
+        if (Boolean.TRUE.equals(tlmslashbladefix$isMaidBack.get()) && ModConfig.fixMaidRender) {
+            switch (key) {
+                case "adjustX":
+                    return ModConfig.maidBackAdjustX;
+                case "adjustY":
+                    return ModConfig.maidBackAdjustY;
+                case "adjustZ":
+                    return ModConfig.maidBackAdjustZ;
                 default:
                     break;
             }
