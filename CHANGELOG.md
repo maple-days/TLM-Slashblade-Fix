@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- 修正妖刀自我修补的实现：不再要求「经验修补（Mending）」附魔，改为按拔刀剑自带的妖刀（`SwordType.Bewitched`）机制，用女仆的 EXP 自我修复（普通妖刀每 20 tick 修 1 点、+10 ProudSoul、消耗 10 点经验；断刀修最大耐久 1/10、+20 ProudSoul）
+
 ## 0.1.5
 
 - 女仆手里的经验修补（Mending）拔刀剑现在会消耗女仆自己的经验（TLM EXP 数值）来自我修补，换算同原版 Mending（1 点经验 = 2 点耐久，按 `Item.getXpRepairRatio`）

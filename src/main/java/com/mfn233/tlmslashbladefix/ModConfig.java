@@ -45,10 +45,12 @@ public final class ModConfig {
     /** 祭坛上的物品改为直接 Items 渲染（绕开 1.12.2 的 EntityItem + RenderManager.renderEntity 路径）。 */
     public static boolean directAltarItemRender = true;
 
-    /** 女仆手里带「经验修补」的拔刀剑可以用女仆自己的经验（TLM 的 EXP 数值）来自我修补。 */
+    /** 女仆手里的妖刀（拔刀剑的 SwordType.Bewitched）用女仆自己的经验（TLM 的 EXP 数值）自我修补。 */
     public static boolean maidBladeExpRepair = true;
-    /** 自我修补的触发间隔（tick）；每触发一次消耗 1 点女仆经验。 */
-    public static int maidBladeExpRepairIntervalTicks = 1;
+    /** 自我修补的触发间隔（tick）；拔刀剑原版妖刀修复是每 20 tick 一次。 */
+    public static int maidBladeExpRepairIntervalTicks = 20;
+    /** 每次修补消耗的女仆经验点数（拔刀剑原版普通妖刀一次消耗 10 点经验）。 */
+    public static int maidBladeExpRepairExpCost = 10;
 
     private static Configuration configuration;
 
@@ -107,9 +109,11 @@ public final class ModConfig {
                 "Render the item on the maid's altar directly with RenderItem instead of the cached EntityItem path.");
 
         maidBladeExpRepair = config.getBoolean("maidBladeExpRepair", general, true,
-                "Let a maid's Mending SlashBlade consume the maid's own EXP (TLM exp value) to repair itself.");
-        maidBladeExpRepairIntervalTicks = config.getInt("maidBladeExpRepairIntervalTicks", general, 1, 1, 72000,
-                "Ticks between repair steps; each step consumes 1 maid EXP point.");
+                "Let a maid's Bewitched (youkai) SlashBlade repair itself with the maid's own EXP, mirroring SlashBlade's self-repair.");
+        maidBladeExpRepairIntervalTicks = config.getInt("maidBladeExpRepairIntervalTicks", general, 20, 1, 72000,
+                "Ticks between repair steps (SlashBlade's own self-repair runs every 20 ticks).");
+        maidBladeExpRepairExpCost = config.getInt("maidBladeExpRepairExpCost", general, 10, 2, 72000,
+                "Maid EXP points consumed per repair step (SlashBlade uses 10 XP points for 1 durability; broken blade uses 1 XP level, approximated by this value).");
 
         maidAdjustX = config.getFloat("maidAdjustX", general, -1.5F, -100.0F, 100.0F,
                 "Maid hand offset X (raw SlashBlade NBT unit).");

@@ -27,7 +27,12 @@
    本 mod 在客户端 `ClientChatReceivedEvent` 里识别车万女仆的 `message.touhou_little_maid.maid.death_pos` 消息，给坐标组件加上这个点击命令 + 悬停提示；如果已有 JourneyMap 的点击则额外追加一个 `[Xaero]` 链接。
 4. **手持御币时的 P 点 HUD 可开关/可移动** —— 原版由车万女仆的 `DrawPowerOverlayEvent.onRenderOverlay` 固定绘制（它自己的配置 `PowerPointHudX/Y` 用的是 `displayWidth` 物理像素却拿去 translate 缩放后的 GUI 坐标，实际不好用）。本 mod 用 `MixinDrawPowerOverlayEvent` 取消它，再由客户端 `ClientEvents.onRenderOverlay` 按本 mod 配置画（`enablePowerHud` 开关、`powerHudX/Y` 用缩放后的 GUI 像素）。
 5. **祭坛上的物品显示** —— 1.12.2 女仆的 `TileEntityAltarRenderer.render` 用缓存的 `EntityItem` + `RenderManager.renderEntity`（`func_188391_a`）画祭坛物品；高版本（1.20）已改为直接 `ItemRenderer` 渲染。本 mod 用 `MixinAltarRenderer` 把这里的 `renderEntity` 重定向为直接 `RenderItem.renderItem(stack, GROUND)`（加浮动 + 旋转），`directAltarItemRender=false` 可恢复旧路径。用户反馈在 Nothirium 下祭坛物品不显示，这里是绕开那条渲染路径的修法，尚未实测确认。
-6. **女仆的拔刀剑消耗女仆经验自我修补** —— 玩家手里拔刀剑的「自我修补」是原版 Mending：捡到经验球时 `EntityXPOrb.onCollideWithPlayer` 调 `EnchantmentHelper.getEnchantedItem(Enchantments.MENDING, player)`，按 `Item.getXpRepairRatio(stack)`（默认 1 点经验修 2 点耐久）修耐久。车万女仆的 `EntityMaid.pickupXPOrb`（1.12.2 源码 548 行）里也有 Mending 分支，但只处理**刚捡到的经验球**；女仆已有的经验（`getExp()`，显示在女仆 GUI 里，经验球/经验瓶交互得到）不会拿来修刀。`MaidCombat.repairWithExperience` 在服务端 tick 里按同样换算率消耗 `maid.getExp()`：每 `maidBladeExpRepairIntervalTicks`（默认 1）tick 消耗 1 点经验、修 `round(getXpRepairRatio(stack))` 点耐久；只对带 Mending 的拔刀剑生效，主手优先、主手不是再看副手。
+6. **女仆的妖刀拔刀剑消耗女仆经验自我修补** —— 拔刀剑自带的「妖刀自我修复」**不是原版 Mending**，也不要求 Mending 附魔。由 r33 字节码 `ItemSlashBlade.func_77663_a`（onUpdate，偏移 237~768）和 `getSwordType`（偏移 28~214）确认：
+   - 妖刀 = `SwordType.Bewitched`：刀有附魔（`Enchanted`）**并且**有自定义显示名（`itemStack.hasDisplayName()`）或 `ItemSlashBladeNamed.IsDefaultBewitched`；
+   - 触发：`!isSelected`（刀在快捷栏 0~8 且不是当前选中的那把）、不是 `NoScabbard`、耐久有损、每 20 tick、持有者是玩家、且经验等级 > 0；
+   - 消耗与效果：普通妖刀 — 修 1 点耐久、`ProudSoul += 10`、按 `giveExperiencePoints(-1)` 循环消耗 10 点经验；断刀（`Broken`）— 修 `max(1, maxDamage/10)`、`ProudSoul += 20`、消耗 1 个经验等级（`addExperienceLevel(-1)`）；断刀在背包里有 `tiny_bladesoul` 时可用素材修复（不耗经验）。
+   - 0.1.5 曾按「必须 Mending、1 经验修 2 耐久」实现，是误读；0.1.6 改正为上述妖刀机制。车万女仆 `EntityMaid.pickupXPOrb` 里那个 Mending 分支是原版 Mending（只处理刚捡到的经验球），与妖刀修复无关。
+   - 女仆没有「选中的快捷栏格子」也没有经验等级，`MaidCombat.repairWithExperience` 映射为：主手（其次副手）的妖刀、耐久有损、每 `maidBladeExpRepairIntervalTicks`（默认 20）tick 触发；普通刀修 1 / +10 ProudSoul，断刀修最大耐久 1/10 / +20 ProudSoul；每次消耗 `maidBladeExpRepairExpCost`（默认 10）点女仆 EXP（`maid.getExp()`/`setExp()`，即女仆 GUI 里的经验；断刀的 1 个等级按点数近似）。`tiny_bladesoul` 素材修复暂未搬给女仆。
 7. **游戏内配置页面** —— Forge 1.12.2 自带 `GuiConfig`（`@Mod(guiFactory = ...)` + `IModGuiFactory`），模组列表里本 mod 的「配置」按钮打开。`ModConfig` 现在持有 `Configuration` 实例，`TlmFixConfigGui` 用 `new ConfigElement(config.getCategory("general")).getChildElements()` 摊平配置项（不手写控件），关闭时 `ModConfig.saveAndSync()` 写盘并把值刷新回静态字段。另外注册了客户端命令 `/tlmslashbladefix config`（别名 `/tlmfix`）。
 
 ## 安装 / 构建
@@ -55,8 +60,9 @@
 | `enablePowerHud` | true | 接管后是否显示 P 点 HUD |
 | `powerHudX/Y` | 0 / 0 | P 点 HUD 位置（缩放后的 GUI 像素） |
 | `directAltarItemRender` | true | 祭坛物品改为直接渲染（绕开 EntityItem 路径） |
-| `maidBladeExpRepair` | true | 女仆手里带 Mending 的拔刀剑消耗女仆经验自我修补 |
-| `maidBladeExpRepairIntervalTicks` | 1 | 修补间隔（tick），每步消耗 1 点女仆经验 |
+| `maidBladeExpRepair` | true | 女仆手里的妖刀拔刀剑消耗女仆经验自我修补 |
+| `maidBladeExpRepairIntervalTicks` | 20 | 修补间隔（tick），同拔刀剑原版 |
+| `maidBladeExpRepairExpCost` | 10 | 每步消耗的女仆经验点数 |
 
 ## 已知限制 / 未验证
 

@@ -5,8 +5,6 @@ import com.mfn233.tlmslashbladefix.ModConfig;
 import com.mfn233.tlmslashbladefix.TLMSlashBladeFix;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade;
 import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.init.Enchantments;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
@@ -212,20 +210,32 @@ public final class MaidCombat {
     }
 
     /**
-     * 让女仆手里的「经验修补（Mending）」拔刀剑可以用**女仆自己的经验**（TLM 的 EXP 数值，
-     * 也就是女仆 GUI 里显示的那个经验）来自我修补。
+     * 女仆手里的**妖刀**（{@code SwordType.Bewitched}）用女仆自己的经验（TLM 的 EXP 数值，
+     * 女仆 GUI 里显示的那个数）自我修补。
      *
-     * <p>为什么需要：玩家手里拔刀剑的「自我修补」是原版 Mending —— 捡到经验球时
-     * {@code EntityXPOrb.onCollideWithPlayer} 会调
-     * {@code EnchantmentHelper.getEnchantedItem(Enchantments.MENDING, player)}，
-     * 按 1 点经验 → {@code Item.getXpRepairRatio(stack)}（默认 2）点耐久修补
-     * （1.12.2 原版 {@code EntityXPOrb.onCollideWithPlayer} 源码）。
-     * 车万女仆的 {@code pickupXPOrb} 虽然也写了 Mending 分支，但它只处理**刚捡到的经验球**；
-     * 女仆已有的 EXP（{@code getExp()}，来自经验球 / 经验瓶交互）不会拿去修刀。
+     * <h2>拔刀剑自己的机制（不是原版 Mending）</h2>
+     * 由 r33 字节码 {@code ItemSlashBlade.func_77663_a}（onUpdate，偏移 237~768）与
+     * {@code getSwordType}（偏移 28~214）确认：
+     * <ul>
+     *     <li>妖刀 = {@code SwordType.Bewitched}：刀要有附魔（{@code Enchanted}）**并且**
+     *         有自定义显示名（{@code itemStack.hasDisplayName()}）或
+     *         {@code ItemSlashBladeNamed.IsDefaultBewitched}；与 Mending 附魔无关。</li>
+     *     <li>触发条件：{@code !isSelected}（刀在快捷栏 0~8 且**不是**当前选中的那把）、
+     *         不是 {@code NoScabbard}、耐久有损、每 20 tick、持有者是玩家、且有经验等级。</li>
+     *     <li>消耗与效果：
+     *         普通妖刀 — 修 1 点耐久、{@code ProudSoul += 10}、消耗 10 点经验（{@code giveExperiencePoints(-1)} 循环 10 次）；
+     *         断刀（{@code Broken}）— 修 {@code max(1, maxDamage/10)}、{@code ProudSoul += 20}、消耗 1 个经验等级
+     *         （{@code addExperienceLevel(-1)}）；断刀在背包里有小刀魂（tiny_bladesoul）时可素材修复。</li>
+     * </ul>
+     * 车万女仆的 {@code pickupXPOrb} 里有原版 Mending 分支，但那只处理刚捡到的经验球，
+     * 而且 SlashBlade 的妖刀自我修复本来就不依赖 Mending。
      *
-     * <p>这里按同样的换算率消耗女仆的 EXP：每 {@code maidBladeExpRepairIntervalTicks}
-     * tick 消耗 1 点经验、修补 {@code round(getXpRepairRatio(stack))} 点耐久（默认 2）。
-     * 只处理带 Mending 的拔刀剑；主手优先，主手不是再看副手。
+     * <h2>女仆这边</h2>
+     * 女仆没有「选中的快捷栏格子」，也没有经验等级，所以映射为：
+     * 主手（其次副手）的妖刀、耐久有损、每 {@code maidBladeExpRepairIntervalTicks}
+     * （默认 20，同原版）tick 触发一次；普通刀修 1 点、+10 ProudSoul，断刀修最大耐久的
+     * 1/10、+20 ProudSoul；每次消耗 {@code maidBladeExpRepairExpCost}（默认 10）点
+     * 女仆 EXP（断刀原版消耗 1 个经验等级，这里统一按点数近似）。
      */
     private static void repairWithExperience(EntityMaid maid) {
         if (!ModConfig.maidBladeExpRepair) {
@@ -235,14 +245,10 @@ public final class MaidCombat {
         if (maid.ticksExisted % interval != 0) {
             return;
         }
-        int exp = maid.getExp();
-        if (exp <= 0) {
-            return;
-        }
         ItemStack stack = maid.getHeldItemMainhand();
-        if (!isMendingBlade(stack)) {
+        if (!isBewitchedBlade(stack)) {
             stack = maid.getHeldItemOffhand();
-            if (!isMendingBlade(stack)) {
+            if (!isBewitchedBlade(stack)) {
                 return;
             }
         }
@@ -250,25 +256,34 @@ public final class MaidCombat {
         if (damage <= 0) {
             return;
         }
-        float ratio = stack.getItem().getXpRepairRatio(stack);
-        if (ratio <= 0.0F) {
+        int cost = ModConfig.maidBladeExpRepairExpCost;
+        if (cost > 0 && maid.getExp() < cost) {
             return;
         }
-        int repair = Math.min(Math.round(ratio), damage);
-        if (repair <= 0) {
-            return;
+        ItemSlashBlade blade = (ItemSlashBlade) stack.getItem();
+        EnumSet<SwordType> types = blade.getSwordType(stack);
+        int repair;
+        int proudSoul;
+        if (types.contains(SwordType.Broken)) {
+            repair = Math.max(1, stack.getMaxDamage() / 10);
+            proudSoul = 20;
+        } else {
+            repair = 1;
+            proudSoul = 10;
         }
-        int consumed = Math.max(1, Math.round(repair / ratio));
-        if (exp < consumed) {
-            return;
+        if (cost > 0) {
+            maid.setExp(maid.getExp() - cost);
         }
-        stack.setItemDamage(damage - repair);
-        maid.setExp(exp - consumed);
+        stack.setItemDamage(Math.max(0, damage - repair));
+        ItemSlashBlade.ProudSoul.add(ItemSlashBlade.getItemTagCompound(stack), Integer.valueOf(proudSoul));
     }
 
-    private static boolean isMendingBlade(ItemStack stack) {
-        return SlashBladeHelper.isSlashBlade(stack)
-                && EnchantmentHelper.getEnchantmentLevel(Enchantments.MENDING, stack) > 0;
+    private static boolean isBewitchedBlade(ItemStack stack) {
+        if (!SlashBladeHelper.isSlashBlade(stack)) {
+            return false;
+        }
+        EnumSet<SwordType> types = ((ItemSlashBlade) stack.getItem()).getSwordType(stack);
+        return types.contains(SwordType.Bewitched) && !types.contains(SwordType.NoScabbard);
     }
 
     private static void releaseSpecialAttack(EntityMaid maid, ItemStack stack, ItemSlashBlade blade) {
