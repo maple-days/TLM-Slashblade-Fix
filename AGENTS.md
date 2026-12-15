@@ -71,5 +71,5 @@
 - 高版本 TLM 的 `swing()` 钩子和 `AttackManager.doSlash` 体系与 1.12.2 不同，**没有移植**。
 - 玩家左键里依赖 `EntityPlayer` 的位移/粒子/网络效果无法在女仆身上完全复现；空中连段（SB.MCS 跳跃攻击）未模拟，地面左键链（`Kiriage ⇄ Kiriorosi`）按 1.12.2 r33 字节码逐项对应；右键链交给 r33 自己的 `onItemRightClick`。
 - 右键/SA 走的是 `EntityPlayer` 代理，SA 内部仍以代理为施放者（位置与女仆一致）。如果某个 SA 需要"玩家必须是世界里的真实实体"（按 entityId 回溯之类），可能表现异常。
-- 双刀流的近似：女仆左键直接走 Force 链（原版玩家是右键 Force 链、左键仍是 Kiriage/Kiriorosi）；普通左键不触发 `ItemSliceBlade.hitEntity`（KillCount/ProudSoul 不因女仆近战命中增长，0.1.0 起就如此），双刀流只把副手刀作为出手物品结算伤害/附魔/耐久；原版 `Force3`/`Force4` 的固定伤害分支只在右键（走原版 `doAttack`）时生效，左键走 `attackEntityAsMob` 的普通攻击力；`hasScabbardInOffhand`（副手空刀鞘）与 `IsThrownOffhand` 已按原版处理。
+- 双刀流的近似：女仆左键直接走 Force 链（原版玩家是右键 Force 链、左键仍是 Kiriage/Kiriorosi）；普通左键不触发 `ItemSlashBlade.hitEntity`（KillCount/ProudSoul 不因女仆近战命中增长，0.1.0 起就如此），双刀流只把副手刀作为出手物品结算伤害/附魔/耐久；原版 `Force3`/`Force4` 的固定伤害分支只在右键（走原版 `doAttack`）时生效，左键走 `attackEntityAsMob` 的普通攻击力；`hasScabbardInOffhand`（副手空刀鞘）与 `IsThrownOffhand` 已按原版处理。
 - 未在游戏里实测（本环境不能启动游戏）；所有结论来自 1.12.2 源码与字节码。
