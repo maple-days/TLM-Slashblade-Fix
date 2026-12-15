@@ -34,7 +34,8 @@
    - 消耗与效果：普通妖刀 — 修 1 点耐久、`ProudSoul += 10`、按 `giveExperiencePoints(-1)` 循环消耗 10 点经验；断刀（`Broken`）— 修 `max(1, maxDamage/10)`、`ProudSoul += 20`、消耗 1 个经验等级（`addExperienceLevel(-1)`）；断刀在背包里有 `tiny_bladesoul` 时可用素材修复（不耗经验）。
    - 0.1.5 曾按「必须 Mending、1 经验修 2 耐久」实现，是误读；0.1.6 改正为上述妖刀机制。车万女仆 `EntityMaid.pickupXPOrb` 里那个 Mending 分支是原版 Mending（只处理刚捡到的经验球），与妖刀修复无关。
    - 女仆没有「选中的快捷栏格子」也没有经验等级，`MaidCombat.repairWithExperience` 映射为：主手（其次副手）的妖刀、耐久有损、每 `maidBladeExpRepairIntervalTicks`（默认 20）tick 触发；普通刀修 1 / +10 ProudSoul，断刀修最大耐久 1/10 / +20 ProudSoul；每次消耗 `maidBladeExpRepairExpCost`（默认 10）点女仆 EXP（`maid.getExp()`/`setExp()`，即女仆 GUI 里的经验；断刀的 1 个等级按点数近似）。`tiny_bladesoul` 素材修复暂未搬给女仆。
-7. **游戏内配置页面** —— Forge 1.12.2 自带 `GuiConfig`（`@Mod(guiFactory = ...)` + `IModGuiFactory`），模组列表里本 mod 的「配置」按钮打开。`ModConfig` 现在持有 `Configuration` 实例，`TlmFixConfigGui` 用 `new ConfigElement(config.getCategory("general")).getChildElements()` 摊平配置项（不手写控件），关闭时 `ModConfig.saveAndSync()` 写盘并把值刷新回静态字段。另外注册了客户端命令 `/tlmslashbladefix config`（别名 `/tlmfix`）。
+7. **游戏内配置页面** —— Forge 1.12.2 自带 `GuiConfig`（`@Mod(guiFactory = ...)` + `IModGuiFactory`），模组列表里本 mod 的「配置」按钮打开。`ModConfig` 持有 `Configuration` 实例，`TlmFixConfigGui` 用 `LocalizedConfigElement` 把 `general` 分类里的属性摊平（不手写控件），关闭时 `ModConfig.saveAndSync()` 写盘并把值刷新回静态字段。另外注册了客户端命令 `/tlmslashbladefix config`（别名 `/tlmfix`）。
+   - **i18n**：Forge 的 `ConfigElement` 不翻译 `Configuration` 的属性名/注释，所以 `LocalizedConfigElement extends ConfigElement` 覆写 `getName()`/`getComment()`，读 `tlmslashbladefix.config.<属性名>.name/.comment`（找不到翻译时回退到配置原文）；界面标题读 `tlmslashbladefix.config.title`（回退 mod 名）。翻译放在 `assets/tlmslashbladefix/lang/zh_cn.lang` 与 `en_us.lang`（`en_us` 先查，中文客户端查 `zh_cn`）。
 
 ## 安装 / 构建
 

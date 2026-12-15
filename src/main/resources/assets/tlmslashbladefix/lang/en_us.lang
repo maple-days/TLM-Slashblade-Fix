@@ -1,1 +1,42 @@
 message.tlmslashbladefix.maid.xaero_waypoint=Click to create a waypoint in Xaero's map at this position
+
+tlmslashbladefix.config.title=TLM-Slashblade-Fix Config
+
+tlmslashbladefix.config.fixMaidRender.name=Fix maid blade position
+tlmslashbladefix.config.fixMaidRender.comment=Render the SlashBlade in a maid's hand with this mod's fixed offset (does not modify the blade NBT).
+tlmslashbladefix.config.maidAdjustX.name=Maid blade offset X
+tlmslashbladefix.config.maidAdjustX.comment=Maid-held blade X offset, same unit as the SlashBlade adjustX NBT.
+tlmslashbladefix.config.maidAdjustY.name=Maid blade offset Y
+tlmslashbladefix.config.maidAdjustY.comment=Maid-held blade Y offset, same unit as the SlashBlade adjustY NBT.
+tlmslashbladefix.config.maidAdjustZ.name=Maid blade offset Z
+tlmslashbladefix.config.maidAdjustZ.comment=Maid-held blade Z offset, same unit as the SlashBlade adjustZ NBT.
+tlmslashbladefix.config.disableStickAdjust.name=Disable stick adjust entry
+tlmslashbladefix.config.disableStickAdjust.comment=Disable the old TLM entry: sneak + stick right-click on a maid wrote adjustX/Y/Z into the SlashBlade NBT.
+tlmslashbladefix.config.cleanupLegacyTags.name=Clean up legacy adjust tags
+tlmslashbladefix.config.cleanupLegacyTags.comment=Remove adjustX/Y/Z written by the old entry (only when all three values are exactly the old entry's values).
+tlmslashbladefix.config.enableMaidAttack.name=Maid left-click combos
+tlmslashbladefix.config.enableMaidAttack.comment=Maid melee hits follow the player's left-click SlashBlade combo flow.
+tlmslashbladefix.config.enableMaidDualWield.name=Dual-wield
+tlmslashbladefix.config.enableMaidDualWield.comment=With a SlashBlade in each hand, left-click attacks use the Force combo chain; Force1/Force2/Force6 strike with the offhand blade.
+tlmslashbladefix.config.enableMaidRightClick.name=Maid right-click + SA
+tlmslashbladefix.config.enableMaidRightClick.comment=Emulate right-clicks during combat: right-click combos, then charge and release the special attack.
+tlmslashbladefix.config.maidRightClickCooldownTicks.name=Right-click cooldown (ticks)
+tlmslashbladefix.config.maidRightClickCooldownTicks.comment=Ticks between two emulated right-clicks.
+tlmslashbladefix.config.xaeroDeathWaypoint.name=Xaero death position waypoint
+tlmslashbladefix.config.xaeroDeathWaypoint.comment=Add a Xaero's Minimap waypoint click command to the coordinate in the maid death-position message.
+tlmslashbladefix.config.enablePowerHudOverride.name=Take over P-point HUD
+tlmslashbladefix.config.enablePowerHudOverride.comment=Let this mod draw the P-point HUD shown while holding the Gohei (disable to restore TLM's fixed-position drawing).
+tlmslashbladefix.config.enablePowerHud.name=Show P-point HUD
+tlmslashbladefix.config.enablePowerHud.comment=Whether to show the P-point HUD when this mod has taken it over.
+tlmslashbladefix.config.powerHudX.name=P-point HUD X position
+tlmslashbladefix.config.powerHudX.comment=P-point HUD X position in scaled GUI pixels (0 = left edge).
+tlmslashbladefix.config.powerHudY.name=P-point HUD Y position
+tlmslashbladefix.config.powerHudY.comment=P-point HUD Y position in scaled GUI pixels (0 = top edge).
+tlmslashbladefix.config.directAltarItemRender.name=Direct altar item rendering
+tlmslashbladefix.config.directAltarItemRender.comment=Render the item on the maid's altar directly instead of the cached EntityItem + RenderManager path.
+tlmslashbladefix.config.maidBladeExpRepair.name=Bewitched blade EXP self-repair
+tlmslashbladefix.config.maidBladeExpRepair.comment=Let a maid's Bewitched SlashBlade consume the maid's own EXP to repair itself.
+tlmslashbladefix.config.maidBladeExpRepairIntervalTicks.name=Blade repair interval (ticks)
+tlmslashbladefix.config.maidBladeExpRepairIntervalTicks.comment=Ticks between self-repair steps (SlashBlade's own is 20 ticks).
+tlmslashbladefix.config.maidBladeExpRepairExpCost.name=Blade repair EXP cost
+tlmslashbladefix.config.maidBladeExpRepairExpCost.comment=Maid EXP points consumed per repair step (SlashBlade's normal blade uses 10 XP points).
