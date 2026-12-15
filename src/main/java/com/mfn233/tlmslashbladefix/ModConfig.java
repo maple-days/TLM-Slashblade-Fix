@@ -26,6 +26,8 @@ public final class ModConfig {
     public static boolean cleanupLegacyTags = true;
     /** 女仆攻击时是否复现玩家左键的拔刀剑连段效果。 */
     public static boolean enableMaidAttack = true;
+    /** 女仆双刀流：主副手各一把拔刀剑时，按键位复现拔刀剑的 Force 连段与副手换手攻击。 */
+    public static boolean enableMaidDualWield = true;
     /** 女仆在战斗中是否模拟右键（右键连段 + 蓄力放 SA）。 */
     public static boolean enableMaidRightClick = true;
     /** 女仆放完 SA 后，下一次右键的间隔（tick）。 */
@@ -90,6 +92,8 @@ public final class ModConfig {
                 "Remove adjustX/Y/Z from SlashBlades when the values are exactly the ones the old TLM entry wrote.");
         enableMaidAttack = config.getBoolean("enableMaidAttack", general, true,
                 "Maid attacks with a SlashBlade follow the player's left-click flow.");
+        enableMaidDualWield = config.getBoolean("enableMaidDualWield", general, true,
+                "Dual-wield: when the maid holds a SlashBlade in each hand, use SlashBlade's offhand mechanics (Force combo chain, offhand blade strikes on Force1/Force2/Force6).");
         enableMaidRightClick = config.getBoolean("enableMaidRightClick", general, true,
                 "Maid in combat emulates a player right-click with a SlashBlade: right-click combo, then charge and release SA.");
         maidRightClickCooldownTicks = config.getInt("maidRightClickCooldownTicks", general, 40, 1, 72000,

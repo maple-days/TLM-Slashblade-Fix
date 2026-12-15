@@ -171,6 +171,8 @@ public final class MaidCombat {
 
         ItemSlashBlade blade = (ItemSlashBlade) stack.getItem();
         EnumSet<SwordType> types = blade.getSwordType(stack);
+        // 右键连段本身对任何刀都生效；只有蓄力放 SA 才要求 Enchanted && !Broken
+        // （原版 onItemRightClick → nextAttackSequence 不做这个判断，onPlayerStoppedUsing 才做）
         boolean canChargeSA = types.contains(SwordType.Enchanted) && !types.contains(SwordType.Broken);
         long now = maid.world.getTotalWorldTime();
 
@@ -186,9 +188,6 @@ public final class MaidCombat {
             return;
         }
 
-        if (!canChargeSA) {
-            return;
-        }
         if (now < state.nextRightClickTick) {
             return;
         }
@@ -205,7 +204,12 @@ public final class MaidCombat {
         proxy.syncFrom(maid, stack, maid.getHeldItemOffhand());
         ActionResult<ItemStack> result = blade.onItemRightClick(maid.world, proxy, EnumHand.MAIN_HAND);
         if (result != null && result.getType() == EnumActionResult.SUCCESS) {
-            state.chargeEndTick = now + Math.max(1, ItemSlashBlade.RequiredChargeTick);
+            if (canChargeSA) {
+                state.chargeEndTick = now + Math.max(1, ItemSlashBlade.RequiredChargeTick);
+            } else {
+                // 不能蓄力放 SA：只把这次右键连段打出去，然后等冷却
+                state.nextRightClickTick = now + ModConfig.maidRightClickCooldownTicks;
+            }
         }
     }
 

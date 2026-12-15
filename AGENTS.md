@@ -21,6 +21,7 @@
    - 右键连段、蓄力、SA 的公开 API 在 r33 只接受 `EntityPlayer`（`onItemRightClick`、`doChargeAttack`、`SpecialAttackBase.doSpacialAttack`），所以用 `MaidProxyPlayer extends EntityPlayer`：不加入世界、不 tick、不参与同步，每次用前把女仆的位置/朝向/装备/攻击力同步过去；背包里放的是女仆手里那把 ItemStack 的**同一对象**（不是 copy）。高版本的 `AttackManager.doSlash` / `CapabilitySlashBlade` 在 r33 里不存在。
    - **代理的仇恨清理**：SA/右键伤害的伤害源实体是代理，被打的怪会把 `revengeTarget` / `attackTarget` 指向代理（一个不在世界里的 EntityPlayer），进而去攻击它 —— 0.1.1 因此触发了 Universal Tweaks DamageTilt 的 `EntityPlayer → EntityPlayerMP` 强转崩溃。0.1.2 在每只生物的 `LivingUpdateEvent`（AI 之前）把指向代理的仇恨还原成对应女仆（女仆不在/已死则清空），并让 `MaidProxyPlayer.attackEntityFrom` 永远返回 false 兜底。
    - **attackingPlayer 清理**：受击时 `EntityLivingBase.attackEntityFrom` 还会把 `attackingPlayer`（protected）设成伤害源 true source —— 也就是代理。怪死亡时 `onDeathUpdate` 会把它交给 `ForgeEventFactory.getExperienceDrop`，Nebula 的 PlayerHurtMobEvent 又把它强转 `EntityPlayerMP`（2026-12-15 19:33 的 server crash）。0.1.3 同样在 `LivingUpdateEvent` 里用反射（字段 `field_70717_bb` / `attackingPlayer`）把指向代理的 `attackingPlayer` 换回女仆的**主人**（在线时），没有则清空。
+   - **双刀流**：见下面「拔刀剑原版对副手的处理」。`ItemSlashBlade.hasOffhandSword(mainStack, owner)` 为真（副手是拔刀剑、主手刀 NBT 的 `IsThrownOffhand` 为 false）时开启（`enableMaidDualWield`）。女仆左键攻击改为推进 `Force1→…→Force6→Force1`（原版玩家是右键连点 Force 链，但女仆由 AI 固定左键，若不改就会不停把连段重置为 Kiriage/Kiriorosi，Force 链永远到不了）；其中 `Force1`/`Force2`/`Force6` 的 `ComboSequence.mainHandCombo != null`，与原版 `attackTargetEntity` 一致：把主副手刀对调（`setItemStackToSlot`）再跑完 `EntityMaid.attackEntityAsMob`，让副手刀真正作为本次攻击的主手物品结算（伤害附魔、耐久扣在副手刀上），TAIL 再换回。右键连段仍走原版 `getNextComboSeq(..., true, proxy)`：有副手刀+当前连段是 ForceN 时自动接 ForceN+1；`doAttack` 里原版 `attackTargetEntity` 的副手换手攻击在代理上自动生效（代理的副手已在 `syncFrom` 里同步为女仆副手）。原版：副手是空刀鞘（`hasScabbardInOffhand`）时连段变 `None`；主手刀带 `IsThrownOffhand` 标签时不算双刀。
 
 3. **Xaero 地图的死亡坐标兼容** —— 1.12.2 女仆只有一个 JourneyMap 的兼容：死亡位置消息里坐标的点击命令是 `/jm wpedit [x:y:z:dim]`。Xaero 没有命令，它是在客户端拦截以 `xaero_waypoint_add:` 开头的聊天消息（`xaerominimap` 的 `ClientEvents.handleClientSendChatEvent` → `WaypointSharingHandler.onWaypointAdd` → 打开预填的 `GuiAddWaypoint`）。格式（按 `:` 切分）：
    `xaero_waypoint_add:名字:缩写:x:y:z:颜色序号:是否指南针:朝向:世界`，世界写 `External` = 当前世界。
@@ -53,6 +54,7 @@
 | `disableStickAdjust` | true | 禁用潜行+木棍右击女仆调整旧入口 |
 | `cleanupLegacyTags` | true | 自动清理旧入口写入的 adjustX/Y/Z（精确匹配才删） |
 | `enableMaidAttack` | true | 女仆攻击复现玩家左键连段 |
+| `enableMaidDualWield` | true | 双刀流（Force 连段 + Force1/2/6 副手刀出手） |
 | `enableMaidRightClick` | true | 女仆战斗中模拟右键（右键连段 + 蓄力放 SA） |
 | `maidRightClickCooldownTicks` | 40 | 放完 SA 到下一次右键的间隔（tick） |
 | `xaeroDeathWaypoint` | true | 女仆死亡坐标消息加 Xaero 路径点点击 |
@@ -69,4 +71,5 @@
 - 高版本 TLM 的 `swing()` 钩子和 `AttackManager.doSlash` 体系与 1.12.2 不同，**没有移植**。
 - 玩家左键里依赖 `EntityPlayer` 的位移/粒子/网络效果无法在女仆身上完全复现；空中连段（SB.MCS 跳跃攻击）未模拟，地面左键链（`Kiriage ⇄ Kiriorosi`）按 1.12.2 r33 字节码逐项对应；右键链交给 r33 自己的 `onItemRightClick`。
 - 右键/SA 走的是 `EntityPlayer` 代理，SA 内部仍以代理为施放者（位置与女仆一致）。如果某个 SA 需要"玩家必须是世界里的真实实体"（按 entityId 回溯之类），可能表现异常。
+- 双刀流的近似：女仆左键直接走 Force 链（原版玩家是右键 Force 链、左键仍是 Kiriage/Kiriorosi）；普通左键不触发 `ItemSliceBlade.hitEntity`（KillCount/ProudSoul 不因女仆近战命中增长，0.1.0 起就如此），双刀流只把副手刀作为出手物品结算伤害/附魔/耐久；原版 `Force3`/`Force4` 的固定伤害分支只在右键（走原版 `doAttack`）时生效，左键走 `attackEntityAsMob` 的普通攻击力；`hasScabbardInOffhand`（副手空刀鞘）与 `IsThrownOffhand` 已按原版处理。
 - 未在游戏里实测（本环境不能启动游戏）；所有结论来自 1.12.2 源码与字节码。

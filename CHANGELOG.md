@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+- 女仆双刀流：主副手各持拔刀剑时，左键攻击走拔刀剑的 `Force1→…→Force6` 连段链，`Force1`/`Force2`/`Force6` 按原版 `attackTargetEntity` 的换手规则由副手刀出手（手部对调后结算攻击，换回）；右键连段体用原版的 Force 链与副手换手攻击（代理副手已同步）
+- 右键连段不再要求主手刀带附魔（原版 `onItemRightClick` 对任何刀都生效）；只有蓄力/放 SA 仍要求 `Enchanted` 且未 `Broken`
+
 ## 0.1.6
 
 - 修正妖刀自我修补的实现：不再要求「经验修补（Mending）」附魔，改为按拔刀剑自带的妖刀（`SwordType.Bewitched`）机制，用女仆的 EXP 自我修复（普通妖刀每 20 tick 修 1 点、+10 ProudSoul、消耗 10 点经验；断刀修最大耐久 1/10、+20 ProudSoul）

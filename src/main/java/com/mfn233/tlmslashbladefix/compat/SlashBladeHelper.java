@@ -9,9 +9,13 @@ import mods.flammpfeil.slashblade.item.ItemSlashBlade.SwordType;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.init.SoundEvents;
+import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * 与拔刀剑（1.12.2 r33）的对接。
@@ -61,19 +65,46 @@ public final class SlashBladeHelper {
         }
     }
 
+    /** 一次女仆近战命中从 HEAD 到 TAIL 的临时状态（两次注入之间传递）。 */
+    private static final class PendingAttack {
+        ComboSequence next;
+        boolean swapped;
+    }
+
+    private static final Map<EntityMaid, PendingAttack> PENDING = new WeakHashMap<EntityMaid, PendingAttack>();
+
     /**
-     * 女仆攻击（{@code EntityMaid.attackEntityAsMob}）之后调用。
+     * 在 {@code EntityMaid.attackEntityAsMob} 的 <b>HEAD</b> 调用：决定这次命中的连段，
+     * 并在双刀流需要副手出手时把主副手换过来（让副手那把刀真正打出去）。
      *
-     * <p>复现的是玩家<b>左键</b>的流程（{@code ItemSlashBlade.onLeftClickEntity}）：
-     * 推进 ComboSequence、写 LastActionTime、清目标的无敌时间（让连段能连续命中）。
+     * <h2>拔刀剑 r33 对副手的处理（字节码/源码核对）</h2>
+     * <ul>
+     *     <li>{@code ItemSlashBlade.hasOffhandSword(mainStack, owner)}：副手是
+     *         {@code ItemSlashBlade}，且主手刀 NBT 的 {@code IsThrownOffhand} 为 false；</li>
+     *     <li>{@code hasScabbardInOffhand(owner)}：副手是空刀鞘（{@code ItemSlashBladeWrapper} 且没包刀）
+     *         时所有连段都变 {@code None}；</li>
+     *     <li>右键连段（{@code getNextComboSeq(..., isRightClick=true, player)}）：
+     *         有副手刀时走 {@code ForceEdgeCombo} 那条链
+     *         {@code Force1 → Force2 → Force3 → Force4 → Force5 → Force6}（没有再回到 {@code Force1}），
+     *         而不是 Saya1→Saya2→Battou；</li>
+     *     <li>{@code attackTargetEntity}：当当前连段 {@code combo.mainHandCombo != null} 时
+     *         （{@code Force1}/{@code Force2} 的 {@code mainHandCombo = None}，{@code Force6} 的
+     *         {@code mainHandCombo = Force5}），把副手刀临时塞进主手、用
+     *         {@code player.attackTargetEntityWithCurrentItem} 打出去；随后副手刀
+     *         {@code damageItem(..., 1)}、主手刀 {@code stack.hitEntity(...)}，再换回来。</li>
+     * </ul>
      *
-     * <p>1.12.2 r33 里左键调的是
-     * {@code getNextComboSeq(stack, current, false, player)}：地面时是
-     * {@code Kiriage ⇄ Kiriorosi}，空中是 {@code Iai}（true 分支那条
-     * {@code Saya1 → Saya2 → Battou → ...} 的链是右键 {@code nextAttackSequence} 用的，
-     * 不要混用）。右键与 SA 走 {@link MaidCombat}。
+     * <p>原版对玩家来说副手刀只在上述 Force 连段里出手（普通左键连段仍是
+     * Kiriage ⇄ Kiriorosi，不看副手）。女仆这边：双刀流时左键攻击改走 Force 链
+     * （因为女仆的左键是主要输出，原版玩家双刀流的 Force 链靠右键连点，
+     * 女仆被 AI 固定左键会不停把连段重置成 Kiriage/Kiriorosi，Force 链永远到不了）；
+     * Force1/Force2/Force6 这几次命中把女仆主副手对调，让副手刀作为本次攻击的
+     * 「主手物品」去结算（伤害附魔、耐久扣在副手刀上），命中后换回。
+     *
+     * <p>不换手时（普通左键）保持原样：Kiriage/Kiriorosi（地面）或 Iai（空中）。
      */
-    public static void onMaidAttack(EntityMaid maid, Entity target) {
+    public static void beforeMaidAttack(EntityMaid maid, Entity target) {
+        PENDING.remove(maid);
         if (!ModConfig.enableMaidAttack) {
             return;
         }
@@ -87,16 +118,58 @@ public final class SlashBladeHelper {
 
         ItemSlashBlade blade = (ItemSlashBlade) stack.getItem();
         NBTTagCompound tag = ItemSlashBlade.getItemTagCompound(stack);
-        ComboSequence next = nextLeftClickCombo(maid, stack, blade, ItemSlashBlade.getComboSequence(tag));
+        boolean dualWield = ModConfig.enableMaidDualWield && ItemSlashBlade.hasOffhandSword(stack, maid);
+        ComboSequence next = dualWield
+                ? nextDualWieldCombo(ItemSlashBlade.getComboSequence(tag))
+                : nextLeftClickCombo(maid, stack, blade, ItemSlashBlade.getComboSequence(tag));
+
+        PendingAttack pending = new PendingAttack();
+        pending.next = next;
+        PENDING.put(maid, pending);
 
         ItemSlashBlade.setComboSequence(tag, next);
         ItemSlashBlade.LastActionTime.set(tag, Long.valueOf(maid.world.getTotalWorldTime()));
 
+        if (dualWield && next != null && next.mainHandCombo != null) {
+            ItemStack offHand = maid.getHeldItemOffhand();
+            if (isSlashBlade(offHand)) {
+                pending.swapped = true;
+                // 和原版 attackTargetEntity 的换手一致：副手刀进主手去结算这次攻击
+                maid.setItemStackToSlot(EntityEquipmentSlot.MAINHAND, offHand);
+                maid.setItemStackToSlot(EntityEquipmentSlot.OFFHAND, stack);
+            }
+        }
+    }
+
+    /**
+     * 在 {@code EntityMaid.attackEntityAsMob} 的 <b>TAIL</b> 调用：换回手、清无敌时间、
+     * 处理连段附带的斩击波 / 音效。对应玩家左键流程里 {@code onLeftClickEntity} 之后的收尾。
+     */
+    public static void afterMaidAttack(EntityMaid maid, Entity target) {
+        PendingAttack pending = PENDING.remove(maid);
+        if (pending == null) {
+            return;
+        }
+        if (pending.swapped) {
+            // 当前主手 = 刚打完的副手刀，当前副手 = 原主手刀
+            ItemStack usedOffHand = maid.getHeldItemMainhand();
+            ItemStack originalMain = maid.getHeldItemOffhand();
+            maid.setItemStackToSlot(EntityEquipmentSlot.MAINHAND, originalMain);
+            maid.setItemStackToSlot(EntityEquipmentSlot.OFFHAND, usedOffHand);
+        }
+        ItemStack stack = maid.getHeldItemMainhand();
+        if (!isSlashBlade(stack)) {
+            return;
+        }
         if (target instanceof EntityLivingBase) {
             // 玩家左键最后会清目标的无敌时间，连段依赖这个
             ((EntityLivingBase) target).hurtResistantTime = 0;
         }
-
+        ItemSlashBlade blade = (ItemSlashBlade) stack.getItem();
+        ComboSequence next = pending.next;
+        if (next == null) {
+            return;
+        }
         switch (next) {
             case Force5:
             case Force6:
@@ -105,9 +178,32 @@ public final class SlashBladeHelper {
                 blade.doSlashBladeAttack(stack, maid, next);
                 break;
             default:
-                // 其余左键分支默认播放挥砍音效
+                // 其余分支默认播放挥砍音效
                 maid.playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.0F, 1.0F);
                 break;
+        }
+    }
+
+    /**
+     * 双刀流的 Force 链：{@code Force1 → Force2 → Force3 → Force4 → Force5 → Force6 → Force1}。
+     * 对应原版 {@code ForceEdgeCombo}（{@code getNextComboSeq} 的
+     * {@code hasOffhandSword} 分支）：当前不在链上（Force6 / None / 残留的 Kiriage 等）
+     * 时下一段从 {@code Force1} 开始。
+     */
+    private static ComboSequence nextDualWieldCombo(ComboSequence current) {
+        switch (current) {
+            case Force1:
+                return ComboSequence.Force2;
+            case Force2:
+                return ComboSequence.Force3;
+            case Force3:
+                return ComboSequence.Force4;
+            case Force4:
+                return ComboSequence.Force5;
+            case Force5:
+                return ComboSequence.Force6;
+            default:
+                return ComboSequence.Force1;
         }
     }
 
