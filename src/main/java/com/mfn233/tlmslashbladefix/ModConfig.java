@@ -28,6 +28,20 @@ public final class ModConfig {
     /** 女仆放完 SA 后，下一次右键的间隔（tick）。 */
     public static int maidRightClickCooldownTicks = 40;
 
+    /** 女仆死亡位置消息在 Xaero's Minimap 下额外提供「新建路径点」点击（JourneyMap 兼容的补充）。 */
+    public static boolean xaeroDeathWaypoint = true;
+
+    /** 是否由本 mod 接管手持御币时的 P 点 HUD（关闭则恢复车万女仆原本固定位置的绘制）。 */
+    public static boolean enablePowerHudOverride = true;
+    /** 接管后是否显示 P 点 HUD。 */
+    public static boolean enablePowerHud = true;
+    /** P 点 HUD 的位置：GUI 缩放后的坐标（像素），0,0 为左上角，和原版一致。 */
+    public static int powerHudX = 0;
+    public static int powerHudY = 0;
+
+    /** 祭坛上的物品改为直接 Items 渲染（绕开 1.12.2 的 EntityItem + RenderManager.renderEntity 路径）。 */
+    public static boolean directAltarItemRender = true;
+
     private ModConfig() {
     }
 
@@ -48,6 +62,19 @@ public final class ModConfig {
                 "Maid in combat emulates a player right-click with a SlashBlade: right-click combo, then charge and release SA.");
         maidRightClickCooldownTicks = config.getInt("maidRightClickCooldownTicks", general, 40, 1, 72000,
                 "Ticks between a released SA and the next emulated right-click.");
+
+        xaeroDeathWaypoint = config.getBoolean("xaeroDeathWaypoint", general, true,
+                "Add a Xaero's Minimap waypoint click command to the maid death-position message (when Xaero's Minimap is installed).");
+        enablePowerHudOverride = config.getBoolean("enablePowerHudOverride", general, true,
+                "Take over the P-point HUD shown while holding the Gohei (suppress TLM's fixed-position one; set false to restore TLM's own drawing).");
+        enablePowerHud = config.getBoolean("enablePowerHud", general, true,
+                "Show the P-point HUD (only used when enablePowerHudOverride is true).");
+        powerHudX = config.getInt("powerHudX", general, 0, -10000, 10000,
+                "P-point HUD X position in scaled GUI pixels (0 = left edge).");
+        powerHudY = config.getInt("powerHudY", general, 0, -10000, 10000,
+                "P-point HUD Y position in scaled GUI pixels (0 = top edge).");
+        directAltarItemRender = config.getBoolean("directAltarItemRender", general, true,
+                "Render the item on the maid's altar directly with RenderItem instead of the cached EntityItem path.");
 
         maidAdjustX = config.getFloat("maidAdjustX", general, -1.5F, -100.0F, 100.0F,
                 "Maid hand offset X (raw SlashBlade NBT unit).");

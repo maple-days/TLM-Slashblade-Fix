@@ -9,7 +9,9 @@
     ],
     "client": [
         "MixinItemRendererBaseWeapon",
-        "MixinLayerSlashBlade"
+        "MixinLayerSlashBlade",
+        "MixinDrawPowerOverlayEvent",
+        "MixinAltarRenderer"
     ],
     "server": [],
     "injectors": {

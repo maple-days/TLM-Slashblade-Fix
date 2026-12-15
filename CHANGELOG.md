@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- 新增 Xaero's Minimap 兼容：女仆死亡位置消息的坐标可点击，生成 `xaero_waypoint_add:` 命令走 Xaero 的路径点新建界面（JourneyMap 的 `/jm wpedit` 保留）
+- 手持御币时的 P 点 HUD 改为可配置：`enablePowerHud` 开关 + `powerHudX/Y` 位置（缩放后 GUI 像素）
+- 祭坛上的物品改为直接 `RenderItem` 渲染（绕开 1.12.2 的 `EntityItem` + `RenderManager.renderEntity` 路径），尝试解决 Nothirium 下不显示的问题
+
 ## 0.1.3
 
 - 修正女仆击杀怪物后服务器崩溃：`EntityLivingBase.attackingPlayer` 被设成了代理，死亡掉落经验时被其他 mod 强转 `EntityPlayerMP`（Nebula PlayerHurtMobEvent）。清理逻辑改为把它换回女仆的主人（在线时）或清空

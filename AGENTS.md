@@ -22,6 +22,12 @@
    - **代理的仇恨清理**：SA/右键伤害的伤害源实体是代理，被打的怪会把 `revengeTarget` / `attackTarget` 指向代理（一个不在世界里的 EntityPlayer），进而去攻击它 —— 0.1.1 因此触发了 Universal Tweaks DamageTilt 的 `EntityPlayer → EntityPlayerMP` 强转崩溃。0.1.2 在每只生物的 `LivingUpdateEvent`（AI 之前）把指向代理的仇恨还原成对应女仆（女仆不在/已死则清空），并让 `MaidProxyPlayer.attackEntityFrom` 永远返回 false 兜底。
    - **attackingPlayer 清理**：受击时 `EntityLivingBase.attackEntityFrom` 还会把 `attackingPlayer`（protected）设成伤害源 true source —— 也就是代理。怪死亡时 `onDeathUpdate` 会把它交给 `ForgeEventFactory.getExperienceDrop`，Nebula 的 PlayerHurtMobEvent 又把它强转 `EntityPlayerMP`（2026-12-15 19:33 的 server crash）。0.1.3 同样在 `LivingUpdateEvent` 里用反射（字段 `field_70717_bb` / `attackingPlayer`）把指向代理的 `attackingPlayer` 换回女仆的**主人**（在线时），没有则清空。
 
+3. **Xaero 地图的死亡坐标兼容** —— 1.12.2 女仆只有一个 JourneyMap 的兼容：死亡位置消息里坐标的点击命令是 `/jm wpedit [x:y:z:dim]`。Xaero 没有命令，它是在客户端拦截以 `xaero_waypoint_add:` 开头的聊天消息（`xaerominimap` 的 `ClientEvents.handleClientSendChatEvent` → `WaypointSharingHandler.onWaypointAdd` → 打开预填的 `GuiAddWaypoint`）。格式（按 `:` 切分）：
+   `xaero_waypoint_add:名字:缩写:x:y:z:颜色序号:是否指南针:朝向:世界`，世界写 `External` = 当前世界。
+   本 mod 在客户端 `ClientChatReceivedEvent` 里识别车万女仆的 `message.touhou_little_maid.maid.death_pos` 消息，给坐标组件加上这个点击命令 + 悬停提示；如果已有 JourneyMap 的点击则额外追加一个 `[Xaero]` 链接。
+4. **手持御币时的 P 点 HUD 可开关/可移动** —— 原版由车万女仆的 `DrawPowerOverlayEvent.onRenderOverlay` 固定绘制（它自己的配置 `PowerPointHudX/Y` 用的是 `displayWidth` 物理像素却拿去 translate 缩放后的 GUI 坐标，实际不好用）。本 mod 用 `MixinDrawPowerOverlayEvent` 取消它，再由客户端 `ClientEvents.onRenderOverlay` 按本 mod 配置画（`enablePowerHud` 开关、`powerHudX/Y` 用缩放后的 GUI 像素）。
+5. **祭坛上的物品显示** —— 1.12.2 女仆的 `TileEntityAltarRenderer.render` 用缓存的 `EntityItem` + `RenderManager.renderEntity`（`func_188391_a`）画祭坛物品；高版本（1.20）已改为直接 `ItemRenderer` 渲染。本 mod 用 `MixinAltarRenderer` 把这里的 `renderEntity` 重定向为直接 `RenderItem.renderItem(stack, GROUND)`（加浮动 + 旋转），`directAltarItemRender=false` 可恢复旧路径。用户反馈在 Nothirium 下祭坛物品不显示，这里是绕开那条渲染路径的修法，尚未实测确认。
+
 ## 安装 / 构建
 
 - 环境：Forge 1.12.2 + Cleanroom（RetroFuturaGradle），**JDK 8**（`C:\Program Files\Java\azul-1.8.0_482`，`JAVA_HOME` 默认是 25，构建前先切）。
@@ -42,6 +48,11 @@
 | `enableMaidAttack` | true | 女仆攻击复现玩家左键连段 |
 | `enableMaidRightClick` | true | 女仆战斗中模拟右键（右键连段 + 蓄力放 SA） |
 | `maidRightClickCooldownTicks` | 40 | 放完 SA 到下一次右键的间隔（tick） |
+| `xaeroDeathWaypoint` | true | 女仆死亡坐标消息加 Xaero 路径点点击 |
+| `enablePowerHudOverride` | true | 接管 P 点 HUD（false = 恢复车万女仆原版绘制） |
+| `enablePowerHud` | true | 接管后是否显示 P 点 HUD |
+| `powerHudX/Y` | 0 / 0 | P 点 HUD 位置（缩放后的 GUI 像素） |
+| `directAltarItemRender` | true | 祭坛物品改为直接渲染（绕开 EntityItem 路径） |
 
 ## 已知限制 / 未验证
 
