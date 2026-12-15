@@ -13,6 +13,7 @@
    - 本 mod 给两条路径各写了一个 mixin（`MixinItemRendererBaseWeapon`、`MixinLayerSlashBlade`），把其中那三处 `getFloat("adjustX/Y/Z")` 重定向：实体是车万女仆时直接返回配置里的固定偏移（默认就是实测可用的 -1.5 / -5.5 / 2.5），**不写刀 NBT**。
    - 0.1.1 只改了 `ItemRendererBaseWeapon` 一条，所以位置仍不对；0.1.2 补上 `LayerSlashBlade` 那条。
    - **副手刀背在背上**：`LayerSlashBlade.render(EntityLivingBase, float)` 里，副手也是拔刀剑且 `enabledOffhandRendering`（默认 true）时会调 `renderBack(offhandStack, entity, true, combo.mainHandCombo != null)` 把副手刀画到背后；`renderBack` 也读 `adjustX/Y/Z`（r33 字节码偏移 86~179，同样的 /10、Y/Z 取负），不在 `render` 那个 redirect 范围内，所以 0.1.8 之前背上的副手刀用的还是刀 NBT 的值（一般 0）。0.1.9 在 `MixinLayerSlashBlade` 里给 `renderBack(ItemStack, EntityLivingBase, boolean, boolean)` 加了同样的 redirect，女仆用 `maidBackAdjustX/Y/Z`（默认与手持偏移相同）。2 参重载只转发给 4 参，读 NBT 都在 4 参里。
+     - **为什么 0.1.9 改了 X/Z 没效果**：`renderBack` 在类型判定之后（字节码偏移 182~192）有 `if (StandbyRenderType != 1) { f10 = 0; f12 = 0; }` —— type != 1 时 X、Z 的 adjust 被清零，只有 Y 生效；而副手调用强制 type = 3。0.1.10 再把 `renderBack` 里**第一处** `GL11.glTranslatef(f10, f11, f12)`（第 284 条指令）重定向为：女仆按配置的 `maidBackAdjustX/Y/Z` 三轴平移（换算同原版 /10、Y/Z 取负），绕开清零；其余 glTranslatef（各 type 的固定姿态微调）不动。
    - 同时**禁用旧入口**：用 `InteractMaidEvent`（HIGHEST 优先级，抢在车万女仆的 `SlashBladeEvent` 前）取消「潜行 + 木棍右击（且女仆手里有拔刀剑）」。
    - 自动清理旧入口留下的 NBT：`PlayerTickEvent` 每秒扫一遍玩家背包，只有 `adjustX/Y/Z` **恰好**等于旧入口写的三个数时才删除。
 2. **女仆不会用拔刀剑** —— 1.12.2 的 `TaskAttack` 用原版 `EntityAIAttackMelee`，命中走 `EntityMaid.attackEntityAsMob`，完全不碰拔刀剑。
@@ -34,7 +35,7 @@
    - 触发：`!isSelected`（刀在快捷栏 0~8 且不是当前选中的那把）、不是 `NoScabbard`、耐久有损、每 20 tick、持有者是玩家、且经验等级 > 0；
    - 消耗与效果：普通妖刀 — 修 1 点耐久、`ProudSoul += 10`、按 `giveExperiencePoints(-1)` 循环消耗 10 点经验；断刀（`Broken`）— 修 `max(1, maxDamage/10)`、`ProudSoul += 20`、消耗 1 个经验等级（`addExperienceLevel(-1)`）；断刀在背包里有 `tiny_bladesoul` 时可用素材修复（不耗经验）。
    - 0.1.5 曾按「必须 Mending、1 经验修 2 耐久」实现，是误读；0.1.6 改正为上述妖刀机制。车万女仆 `EntityMaid.pickupXPOrb` 里那个 Mending 分支是原版 Mending（只处理刚捡到的经验球），与妖刀修复无关。
-   - 女仆没有「选中的快捷栏格子」也没有经验等级，`MaidCombat.repairWithExperience` 映射为：主手（其次副手）的妖刀、耐久有损、每 `maidBladeExpRepairIntervalTicks`（默认 20）tick 触发；普通刀修 1 / +10 ProudSoul，断刀修最大耐久 1/10 / +20 ProudSoul；每次消耗 `maidBladeExpRepairExpCost`（默认 10）点女仆 EXP（`maid.getExp()`/`setExp()`，即女仆 GUI 里的经验；断刀的 1 个等级按点数近似）。`tiny_bladesoul` 素材修复暂未搬给女仆。
+   - 女仆没有「选中的快捷栏格子」也没有经验等级，`MaidCombat.repairWithExperience` 映射为：主手与副手**各自独立**检查妖刀（耐久有损、每 `maidBladeExpRepairIntervalTicks`（默认 20）tick 触发；普通刀修 1 / +10 ProudSoul，断刀修最大耐久 1/10 / +20 ProudSoul；每次消耗 `maidBladeExpRepairExpCost`（默认 10）点女仆 EXP（`maid.getExp()`/`setExp()`，即女仆 GUI 里的经验；断刀的 1 个等级按点数近似）。0.1.9 之前是「主手是妖刀就不看副手」，导致双刀流时副手妖刀永远不修（0.1.10 改为 `repairOneBlade` 两只手各调一次，对应原版每把刀在各自 onUpdate 里独立吃经验）。`tiny_bladesoul` 素材修复暂未搬给女仆。
 7. **游戏内配置页面** —— Forge 1.12.2 自带 `GuiConfig`（`@Mod(guiFactory = ...)` + `IModGuiFactory`），模组列表里本 mod 的「配置」按钮打开。`ModConfig` 持有 `Configuration` 实例，`TlmFixConfigGui` 用 `LocalizedConfigElement` 把 `general` 分类里的属性摊平（不手写控件），关闭时 `ModConfig.saveAndSync()` 写盘并把值刷新回静态字段。另外注册了客户端命令 `/tlmslashbladefix config`（别名 `/tlmfix`）。
    - **i18n**：Forge 的 `ConfigElement` 不翻译 `Configuration` 的属性名/注释，所以 `LocalizedConfigElement extends ConfigElement` 覆写 `getName()`/`getComment()`，读 `tlmslashbladefix.config.<属性名>.name/.comment`（找不到翻译时回退到配置原文）；界面标题读 `tlmslashbladefix.config.title`（回退 mod 名）。翻译放在 `assets/tlmslashbladefix/lang/zh_cn.lang` 与 `en_us.lang`（`en_us` 先查，中文客户端查 `zh_cn`）。
 

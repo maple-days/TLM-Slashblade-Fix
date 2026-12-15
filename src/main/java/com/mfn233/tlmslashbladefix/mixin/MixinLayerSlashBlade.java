@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -113,5 +114,33 @@ public class MixinLayerSlashBlade {
             }
         }
         return tag.getFloat(key);
+    }
+
+    /**
+     * renderBack 读出的 adjustX/Y/Z 只有在 {@code StandbyRenderType == 1} 时才会被使用：
+     * 字节码偏移 182~192 里，当 type != 1 时会把 f10（X）和 f12（Z）直接清零，只留 Y。
+     * 副手刀走的是 {@code renderBack(offhand, entity, true, ...)}，调用方强制 type = 3，
+     * 所以原来 X/Z 的 adjust 根本用不上（这也是 0.1.9 的 maidBackAdjustX/Z 改了没效果的原因）。
+     *
+     * <p>这里把 renderBack 里**第一处** {@code GL11.glTranslatef(f10, f11, f12)} 重定向：
+     * 女仆直接按配置的 {@code maidBackAdjustX/Y/Z} 做三轴平移（换算同原版：X/10、-Y/10、-Z/10），
+     * 不再受 type != 1 清零影响；其余 glTranslatef（各 type 的固定姿态微调）保持原样。
+     */
+    @Redirect(
+            method = "renderBack(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityLivingBase;ZZ)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lorg/lwjgl/opengl/GL11;glTranslatef(FFF)V",
+                    ordinal = 0
+            )
+    )
+    private static void tlmslashbladefix$backTranslate(float x, float y, float z) {
+        if (Boolean.TRUE.equals(tlmslashbladefix$isMaidBack.get()) && ModConfig.fixMaidRender) {
+            GL11.glTranslatef(ModConfig.maidBackAdjustX / 10.0F,
+                    -ModConfig.maidBackAdjustY / 10.0F,
+                    -ModConfig.maidBackAdjustZ / 10.0F);
+        } else {
+            GL11.glTranslatef(x, y, z);
+        }
     }
 }

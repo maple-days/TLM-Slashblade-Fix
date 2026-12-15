@@ -249,12 +249,15 @@ public final class MaidCombat {
         if (maid.ticksExisted % interval != 0) {
             return;
         }
-        ItemStack stack = maid.getHeldItemMainhand();
+        // 主手、副手各自独立结算：原版是快捷栏里每把妖刀自己在 onUpdate 里各自吃经验修补，
+        // 不是"只有一把刀在修"。之前主手是妖刀就直接 return，副手那把永远不会修。
+        repairOneBlade(maid, maid.getHeldItemMainhand());
+        repairOneBlade(maid, maid.getHeldItemOffhand());
+    }
+
+    private static void repairOneBlade(EntityMaid maid, ItemStack stack) {
         if (!isBewitchedBlade(stack)) {
-            stack = maid.getHeldItemOffhand();
-            if (!isBewitchedBlade(stack)) {
-                return;
-            }
+            return;
         }
         int damage = stack.getItemDamage();
         if (damage <= 0) {

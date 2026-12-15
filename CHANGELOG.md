@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10
+
+- 修正副手背刀偏移配置不生效：`renderBack` 在 `StandbyRenderType != 1`（副手强制为 3）时会把 X/Z 的 adjust 清零；现在把它的第一处 `GL11.glTranslatef` 重定向为女仆按 `maidBackAdjustX/Y/Z` 三轴平移
+- 修正女仆副手妖刀不自我修复：主手与副手各自独立结算经验修补（之前主手是妖刀就不再看副手）
+
 ## 0.1.9
 
 - 修正女仆副手拔刀剑「背在背上」（`LayerSlashBlade.renderBack`）的渲染偏移：之前它读刀 NBT 的 `adjustX/Y/Z`（一般 0），现在女仆改用 `maidBackAdjustX/Y/Z`（默认与手持偏移相同）
