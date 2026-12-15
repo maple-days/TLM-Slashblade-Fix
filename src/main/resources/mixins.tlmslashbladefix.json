@@ -1,0 +1,17 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "com.mfn233.tlmslashbladefix.mixin",
+    "compatibilityLevel": "JAVA_8",
+    "refmap": "mixins.tlmslashbladefix.refmap.json",
+    "mixins": [
+        "MixinEntityMaid"
+    ],
+    "client": [
+        "MixinItemRendererBaseWeapon"
+    ],
+    "server": [],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

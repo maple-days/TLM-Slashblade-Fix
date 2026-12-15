@@ -1,0 +1,55 @@
+package com.mfn233.tlmslashbladefix;
+
+import net.minecraftforge.common.config.Configuration;
+
+import java.io.File;
+
+/**
+ * 配置文件。默认值就是实测可用的一组（来自车万女仆自带的木棍调整值）：
+ * adjustX = -1.5, adjustY = -5.5, adjustZ = 2.5。
+ */
+public final class ModConfig {
+
+    /** 女仆手持拔刀剑时的位置偏移，单位与拔刀剑 NBT 的 adjustX/Y/Z 相同。 */
+    public static float maidAdjustX = -1.5F;
+    public static float maidAdjustY = -5.5F;
+    public static float maidAdjustZ = 2.5F;
+
+    /** 是否修正女仆手持拔刀剑的位置。 */
+    public static boolean fixMaidRender = true;
+    /** 是否禁用「潜行 + 木棍右击女仆」这一旧入口。 */
+    public static boolean disableStickAdjust = true;
+    /** 是否自动清除被旧入口写进拔刀剑的 adjustX/Y/Z（仅当值正好是旧入口写入的三个数）。 */
+    public static boolean cleanupLegacyTags = true;
+    /** 女仆攻击时是否复现玩家左键的拔刀剑连段效果。 */
+    public static boolean enableMaidAttack = true;
+
+    private ModConfig() {
+    }
+
+    public static void load(File file) {
+        Configuration config = new Configuration(file);
+        config.load();
+        final String general = "general";
+
+        fixMaidRender = config.getBoolean("fixMaidRender", general, true,
+                "Render the SlashBlade on a TLM maid using a dedicated offset (does not modify the blade NBT).");
+        disableStickAdjust = config.getBoolean("disableStickAdjust", general, true,
+                "Disable the old TLM entry: sneak + stick right-click on a maid wrote adjustX/Y/Z into the SlashBlade NBT.");
+        cleanupLegacyTags = config.getBoolean("cleanupLegacyTags", general, true,
+                "Remove adjustX/Y/Z from SlashBlades when the values are exactly the ones the old TLM entry wrote.");
+        enableMaidAttack = config.getBoolean("enableMaidAttack", general, true,
+                "Maid attacks with a SlashBlade follow the player's left-click combo flow (no right-click / SA).");
+
+        maidAdjustX = config.getFloat("maidAdjustX", general, -1.5F, -100.0F, 100.0F,
+                "Maid hand offset X (raw SlashBlade NBT unit).");
+        maidAdjustY = config.getFloat("maidAdjustY", general, -5.5F, -100.0F, 100.0F,
+                "Maid hand offset Y (raw SlashBlade NBT unit).");
+        maidAdjustZ = config.getFloat("maidAdjustZ", general, 2.5F, -100.0F, 100.0F,
+                "Maid hand offset Z (raw SlashBlade NBT unit).");
+
+        if (config.hasChanged()) {
+            config.save();
+        }
+    }
+}
